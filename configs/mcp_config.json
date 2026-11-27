@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "benchbear": {
+      "command": "/path/to/BenchBear/target/release/benchbear",
+      "args": [
+        "--wiki-root",
+        "/path/to/BenchBear",
+        "mcp"
+      ]
+    }
+  }
+}

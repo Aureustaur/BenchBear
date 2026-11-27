@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Syncs the standalone Rust inventory, locations, suppliers, costs, barcode, and
+# thermal label engine back into Kodiak's ProjectsWiki/ directory.
+set -euo pipefail
+
+SRC_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DRY_RUN=0
+
+if [[ "${1:-}" == "--dry-run" ]]; then
+    DRY_RUN=1
+    shift
+fi
+
+TARGET="${1:-}"
+if [[ -z "$TARGET" ]]; then
+    echo "Usage: $0 [--dry-run] /path/to/Kodiak/ProjectsWiki"
+    exit 1
+fi
+
+FILES=(
+    "Cargo.toml"
+    "Cargo.lock"
+    "config.example.toml"
+    "wiki_config.py"
+    "wiki_server.py"
+    "make_wiki.py"
+    "wiki.sh"
+    "app/wiki_app.py"
+    "mcp/server.py"
+    "mcp/README.md"
+    "docs/inventory-hub.md"
+)
+
+DIRS=(
+    "src"
+)
+
+echo ":: Syncing BenchBear inventory engine -> $TARGET (dry_run=$DRY_RUN)"
+
+if [[ "$DRY_RUN" -eq 1 ]]; then
+    for f in "${FILES[@]}"; do
+        if [[ -e "$SRC_ROOT/$f" ]]; then
+            echo "  [FILE] $f -> $TARGET/$f"
+        fi
+    done
+    for d in "${DIRS[@]}"; do
+        echo "  [DIR]  $d/ -> $TARGET/$d/"
+    done
+    echo ":: Dry run complete. Note: target docs/ project pages, projects_inventory.json, and ~/.config/kodiak/wiki.toml are preserved."
+    exit 0
+fi
+
+mkdir -p "$TARGET/app" "$TARGET/mcp" "$TARGET/docs" "$TARGET/src"
+
+for f in "${FILES[@]}"; do
+    if [[ -e "$SRC_ROOT/$f" ]]; then
+        mkdir -p "$TARGET/$(dirname "$f")"
+        cp -a "$SRC_ROOT/$f" "$TARGET/$f"
+        echo "  copied $f"
+    fi
+done
+
+for d in "${DIRS[@]}"; do
+    rm -rf "$TARGET/$d"
+    cp -a "$SRC_ROOT/$d" "$TARGET/$d"
+    echo "  copied $d/"
+done
+
+# Ensure index.md has the Parts & Barcodes button if missing
+TARGET_INDEX="$TARGET/docs/index.md"
+if [[ -f "$TARGET_INDEX" ]] && ! grep -q "inventory-hub/" "$TARGET_INDEX"; then
+    python3 -c '
+p = "'"$TARGET_INDEX"'"
+txt = open(p, "r", encoding="utf-8").read()
+needle = "<button type=\"button\" id=\"random-peek-btn\""
+btn = "<a href=\"inventory-hub/\" class=\"explorer-btn explorer-btn--ghost\" title=\"Open Inventory, Locations, Suppliers, Costs &amp; Barcode Labels\">Parts &amp; Barcodes</a>\n\n      "
+if needle in txt:
+    txt = txt.replace(needle, btn + needle, 1)
+    open(p, "w", encoding="utf-8").write(txt)
+    print("  patched docs/index.md toolbar")
+'
+fi
+
+echo ":: Done! Next inside Kodiak ProjectsWiki:"
+echo "   cd \"$TARGET\" && cargo build --release && ./wiki.sh sync"

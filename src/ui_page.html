@@ -1,0 +1,1110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>BenchBear — Projects, Parts, Locations &amp; Barcodes</title>
+<style>
+:root {
+  --bg: #111317;
+  --surface: #181c24;
+  --surface-2: #1f2530;
+  --border: #2c3342;
+  --text: #e5e7eb;
+  --muted: #9ca3af;
+  --accent: #ff5722;
+  --accent-soft: #fb923c;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --bad: #f87171;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.45}
+a{color:var(--accent-soft);text-decoration:none}
+a:hover{text-decoration:underline}
+.topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;background:var(--surface);border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:12px}
+.brand h1{margin:0;font-size:1.15rem;font-weight:700;color:#fff}
+.brand small{color:var(--muted);display:block;font-size:.78rem}
+.stats-pills{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pill{background:var(--surface-2);border:1px solid var(--border);border-radius:999px;padding:4px 10px;font-size:.78rem;font-weight:600}
+.pill b{color:#fff}
+.pill.warn b{color:var(--bad)}
+.container{max-width:1440px;margin:0 auto;padding:16px 20px}
+.scan-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:14px}
+.scan-bar input[type="text"]{flex:1;min-width:220px}
+input,select,textarea{background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:.88rem}
+input:focus,select:focus,textarea:focus{outline:1px solid var(--accent)}
+button,.btn{background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 11px;font-size:.85rem;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+button:hover,.btn:hover{border-color:var(--accent-soft);color:#fff}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-primary:hover{background:#e64a19;color:#fff}
+.btn-sm{padding:3px 7px;font-size:.78rem}
+.btn-danger{border-color:#7f1d1d;color:var(--bad)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;border-bottom:1px solid var(--border);padding-bottom:8px}
+.tab-btn{background:transparent;border:1px solid transparent;padding:7px 14px;border-radius:6px;color:var(--muted)}
+.tab-btn.active{background:var(--surface-2);border-color:var(--border);color:#fff;box-shadow:inset 0 -2px 0 var(--accent)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:14px}
+.grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.grid-4{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px}
+.kpi .label{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.kpi .val{font-size:1.45rem;font-weight:700;color:#fff;margin-top:4px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+th,td{border-bottom:1px solid var(--border);padding:8px;text-align:left;vertical-align:middle}
+th{background:var(--surface-2);color:var(--muted);font-size:.76rem;text-transform:uppercase;letter-spacing:.03em;position:sticky;top:0}
+tr:hover td{background:rgba(255,255,255,0.02)}
+.mono{font-family:var(--mono)}
+.badge{display:inline-block;padding:2px 7px;border-radius:999px;font-size:.74rem;font-weight:700;background:var(--surface-2);border:1px solid var(--border)}
+.badge-ok{color:var(--ok);border-color:#065f46;background:#064e3b44}
+.badge-bad{color:var(--bad);border-color:#7f1d1d;background:#7f1d1d44}
+.badge-warn{color:var(--warn);border-color:#78350f;background:#78350f44}
+.toast{position:fixed;bottom:18px;right:18px;z-index:9999;background:#1f2937;border:1px solid var(--accent);color:#fff;padding:10px 14px;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.45);display:none;max-width:440px;font-size:.88rem}
+.cam-box{display:none;margin-top:10px;padding:10px;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;align-items:center;gap:12px}
+.cam-box.open{display:flex;flex-wrap:wrap}
+video{max-width:300px;border-radius:6px;border:1px solid var(--border);background:#000}
+dialog{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:18px;max-width:680px;width:95%}
+dialog::backdrop{background:rgba(0,0,0,.7)}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:10px 0}
+.field label{display:block;font-size:.76rem;color:var(--muted);margin-bottom:3px}
+.field input,.field select,.field textarea{width:100%}
+.label-stage{background:#f3f4f6;padding:20px;border-radius:8px;display:flex;align-items:center;justify-content:center;min-height:190px;border:1px dashed #6b7280}
+.label-stage svg{box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:100%;height:auto}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div>
+      <h1>BenchBear — Inventory, Locations &amp; Barcodes</h1>
+      <small>Local-first SQLite inventory, bin locations, suppliers, BOM costs, and thermal labels</small>
+    </div>
+  </div>
+  <div class="stats-pills">
+    <span class="pill" id="statSkus">SKUs: <b>-</b></span>
+    <span class="pill" id="statUnits">Units: <b>-</b></span>
+    <span class="pill" id="statValue">Value: <b>$-</b></span>
+    <span class="pill warn" id="statLow">Low Stock: <b>-</b></span>
+    <a class="btn" id="wikiHomeLink" href="#">Projects Wiki</a>
+    <button type="button" onclick="triggerExport()">Sync Markdown</button>
+  </div>
+</header>
+
+<main class="container">
+  <section class="scan-bar" aria-label="Barcode scanner and quick lookup">
+    <strong>Scanner:</strong>
+    <select id="scanMode">
+      <option value="lookup">Lookup / Jump</option>
+      <option value="checkin">Check-In (+1)</option>
+      <option value="checkout">Check-Out (-1)</option>
+      <option value="move">Move to Bin</option>
+      <option value="inspect">Inspect Bin</option>
+    </select>
+    <select id="scanMoveTarget" class="hidden" aria-label="Target bin for move mode"></select>
+    <input type="text" id="scanInput" placeholder="Scan 1D/2D barcode (SKU:..., BIN:..., DigiKey/LCSC bag) or type SKU/MPN and press Enter..." autofocus />
+    <button type="button" class="btn-primary" onclick="handleScanSubmit()">Go</button>
+    <button type="button" onclick="toggleCamera()">Camera Scan</button>
+    <label class="btn" style="margin:0">
+      Scan Image
+      <input type="file" id="scanImageFile" accept="image/*" style="display:none" onchange="handleScanFile(event)" />
+    </label>
+  </section>
+
+  <div id="camBox" class="cam-box">
+    <video id="camVideo" autoplay playsinline muted></video>
+    <div>
+      <div id="camStatus" style="font-size:.85rem;color:var(--muted)">Initializing camera...</div>
+      <div style="margin-top:8px;display:flex;gap:8px">
+        <button type="button" onclick="captureFrameNow()">Capture Frame</button>
+        <button type="button" class="btn-danger" onclick="stopCamera()">Stop Camera</button>
+      </div>
+    </div>
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" class="tab-btn active" data-tab="inventory" onclick="switchTab('inventory')">Inventory</button>
+    <button type="button" class="tab-btn" data-tab="locations" onclick="switchTab('locations')">Locations &amp; Bins</button>
+    <button type="button" class="tab-btn" data-tab="suppliers" onclick="switchTab('suppliers')">Suppliers &amp; Costs</button>
+    <button type="button" class="tab-btn" data-tab="boms" onclick="switchTab('boms')">Project BOMs</button>
+    <button type="button" class="tab-btn" data-tab="labels" onclick="switchTab('labels')">Label Studio</button>
+  </nav>
+
+  <!-- TAB 1: INVENTORY -->
+  <section id="tab-inventory" class="tab-panel">
+    <div class="card">
+      <div class="toolbar">
+        <input type="text" id="invSearch" placeholder="Filter by SKU, name, spec, MPN, location, supplier..." oninput="renderInventoryTable()" style="flex:1;min-width:220px" />
+        <select id="invCatFilter" onchange="renderInventoryTable()"><option value="">All Categories</option></select>
+        <select id="invLocFilter" onchange="renderInventoryTable()"><option value="">All Locations</option></select>
+        <select id="invSupFilter" onchange="renderInventoryTable()"><option value="">All Suppliers</option></select>
+        <label style="display:flex;align-items:center;gap:5px;font-size:.84rem">
+          <input type="checkbox" id="invLowOnly" onchange="renderInventoryTable()" /> Low Stock Only
+        </label>
+        <button type="button" class="btn-primary" onclick="openPartModal(null)">+ Add Part</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>SKU</th><th>Part &amp; Spec</th><th>Pkg</th><th>Qty</th><th>Min</th>
+              <th>Unit Cost</th><th>Value</th><th>Location</th><th>Supplier / MPN</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="invTbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: LOCATIONS & BINS -->
+  <section id="tab-locations" class="tab-panel hidden">
+    <div class="card">
+      <div class="toolbar">
+        <strong style="margin-right:auto">Storage Locations &amp; Bins</strong>
+        <button type="button" onclick="printSelectedBinLabels()">Print Selected Bin Labels (PDF)</button>
+        <button type="button" class="btn-primary" onclick="openLocModal(null)">+ Add Location</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th><input type="checkbox" id="locSelectAll" onclick="toggleAllBinChecks(this.checked)" /></th>
+              <th>Code</th><th>Name</th><th>Area / Rack / Drawer</th><th>Barcode</th>
+              <th>SKUs</th><th>Units</th><th>Bin Value</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="locTbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: SUPPLIERS & COSTS -->
+  <section id="tab-suppliers" class="tab-panel hidden">
+    <div class="grid-4" id="valKpis"></div>
+    <div class="grid-2">
+      <div class="card">
+        <h3 style="margin-top:0">Value by Category</h3>
+        <table><thead><tr><th>Category</th><th>SKUs</th><th>Units</th><th>Value</th><th>Low</th></tr></thead><tbody id="valCatBody"></tbody></table>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Value by Location</h3>
+        <table><thead><tr><th>Location</th><th>SKUs</th><th>Units</th><th>Value</th></tr></thead><tbody id="valLocBody"></tbody></table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="toolbar">
+        <strong style="margin-right:auto">Suppliers &amp; Vendors</strong>
+        <button type="button" class="btn-primary" onclick="openSupplierModal(null)">+ Add Supplier</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Name</th><th>Currency</th><th>Lead Time</th><th>SKUs</th><th>Stock Value</th><th>Website</th><th>Shipping Notes</th><th>Actions</th></tr></thead>
+          <tbody id="supTbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Low-Stock Reorder Sheet (Grouped by Supplier)</h3>
+      <div id="reorderBox"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: PROJECT BOMS -->
+  <section id="tab-boms" class="tab-panel hidden">
+    <div class="toolbar">
+      <strong style="margin-right:auto">Project Bills of Materials &amp; Cost Rollup</strong>
+      <button type="button" class="btn-primary" onclick="openBomModal()">+ Create / Update BOM</button>
+    </div>
+    <div id="bomsContainer"></div>
+  </section>
+
+  <!-- TAB 5: LABEL STUDIO -->
+  <section id="tab-labels" class="tab-panel hidden">
+    <div class="grid-2">
+      <div class="card">
+        <h3 style="margin-top:0">Thermal Label Designer</h3>
+        <div class="form-grid">
+          <div class="field">
+            <label>Label Kind</label>
+            <select id="lblKind" onchange="populateLabelTargets(); updateLabelPreview()">
+              <option value="part">Part / SKU Label</option>
+              <option value="bin">Bin / Location Label</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Target Item</label>
+            <select id="lblTarget" onchange="updateLabelPreview()"></select>
+          </div>
+          <div class="field">
+            <label>Barcode Type</label>
+            <select id="lblBarcode" onchange="updateLabelPreview()">
+              <option value="combo">Combo (QR + Code 128)</option>
+              <option value="code128">Code 128 (1D)</option>
+              <option value="qr">QR Code (2D)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Thermal Roll Size</label>
+            <select id="lblPreset" onchange="updateLabelPreview()"></select>
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">
+          <button type="button" class="btn-primary" onclick="printCurrentLabel()">Print Thermal Label</button>
+          <button type="button" onclick="downloadCurrentLabelPdf()">Download Vector PDF</button>
+          <button type="button" onclick="downloadCurrentLabelSvg()">Download SVG</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Live 1:1 Vector Preview</h3>
+        <div id="lblPreviewStage" class="label-stage">Select a part or bin to preview...</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- PART MODAL -->
+<dialog id="partDialog">
+  <h3 id="partModalTitle" style="margin-top:0">Add / Edit Part</h3>
+  <form id="partForm" onsubmit="savePartForm(event)">
+    <div class="form-grid">
+      <div class="field"><label>SKU *</label><input name="sku" id="pfSku" required /></div>
+      <div class="field"><label>Category *</label><input name="category" id="pfCat" value="microcontrollers" list="catList" required /></div>
+      <div class="field"><label>Part Name *</label><input name="name" id="pfName" required /></div>
+      <div class="field"><label>Value / Spec</label><input name="spec" id="pfSpec" /></div>
+      <div class="field"><label>Package / Footprint</label><input name="package" id="pfPkg" /></div>
+      <div class="field"><label>Quantity</label><input name="qty" id="pfQty" type="number" min="0" value="1" /></div>
+      <div class="field"><label>Min Stock</label><input name="min_qty" id="pfMin" type="number" min="0" value="1" /></div>
+      <div class="field"><label>Unit Cost ($)</label><input name="unit_cost" id="pfCost" type="number" step="0.01" min="0" value="0.00" /></div>
+      <div class="field"><label>Location / Bin</label><input name="location_code" id="pfLoc" list="locList" placeholder="e.g. BIN-A1" /></div>
+      <div class="field"><label>Primary Supplier</label><input name="supplier_name" id="pfSup" list="supList" placeholder="e.g. DigiKey" /></div>
+      <div class="field"><label>MPN (Manufacturer Part #)</label><input name="mpn" id="pfMpn" /></div>
+      <div class="field"><label>Supplier SKU</label><input name="supplier_sku" id="pfSupSku" /></div>
+      <div class="field"><label>Product URL</label><input name="product_url" id="pfUrl" /></div>
+      <div class="field"><label>Datasheet URL</label><input name="datasheet_url" id="pfDsUrl" /></div>
+      <div class="field"><label>Projects</label><input name="projects_tags" id="pfProj" value="-" /></div>
+      <div class="field"><label>Custom Barcode (optional)</label><input name="barcode_value" id="pfBarcode" placeholder="Defaults to SKU:<SKU>" /></div>
+    </div>
+    <div class="field"><label>Notes</label><textarea name="notes" id="pfNotes" rows="2"></textarea></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+      <button type="button" onclick="document.getElementById('partDialog').close()">Cancel</button>
+      <button type="submit" class="btn-primary">Save Part</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- LOCATION MODAL -->
+<dialog id="locDialog">
+  <h3 id="locModalTitle" style="margin-top:0">Add / Edit Location</h3>
+  <form onsubmit="saveLocForm(event)">
+    <div class="form-grid">
+      <div class="field"><label>Code *</label><input id="lfCode" required placeholder="BIN-A1" /></div>
+      <div class="field"><label>Display Name</label><input id="lfName" placeholder="Bin A1" /></div>
+      <div class="field"><label>Area</label><input id="lfArea" placeholder="Parts Rack" /></div>
+      <div class="field"><label>Rack / Cabinet</label><input id="lfRack" placeholder="Rack 1" /></div>
+      <div class="field"><label>Drawer / Shelf</label><input id="lfDrawer" placeholder="Shelf A" /></div>
+      <div class="field"><label>Barcode Value</label><input id="lfBarcode" placeholder="Auto BIN:<CODE>" /></div>
+    </div>
+    <div class="field"><label>Description</label><textarea id="lfDesc" rows="2"></textarea></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+      <button type="button" onclick="document.getElementById('locDialog').close()">Cancel</button>
+      <button type="submit" class="btn-primary">Save Location</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- SUPPLIER MODAL -->
+<dialog id="supDialog">
+  <h3 id="supModalTitle" style="margin-top:0">Add / Edit Supplier</h3>
+  <form onsubmit="saveSupForm(event)">
+    <input type="hidden" id="sfId" />
+    <div class="form-grid">
+      <div class="field"><label>Supplier Name *</label><input id="sfName" required /></div>
+      <div class="field"><label>Website</label><input id="sfWeb" placeholder="https://..." /></div>
+      <div class="field"><label>Order/Account URL</label><input id="sfAcct" placeholder="https://..." /></div>
+      <div class="field"><label>Currency</label><input id="sfCurr" value="USD" /></div>
+      <div class="field"><label>Lead Time (days)</label><input id="sfLead" type="number" min="0" value="3" /></div>
+      <div class="field"><label>Shipping Notes</label><input id="sfShip" /></div>
+    </div>
+    <div class="field"><label>Notes</label><textarea id="sfNotes" rows="2"></textarea></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+      <button type="button" onclick="document.getElementById('supDialog').close()">Cancel</button>
+      <button type="submit" class="btn-primary">Save Supplier</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- BOM MODAL -->
+<dialog id="bomDialog">
+  <h3 style="margin-top:0">Create / Update Project BOM</h3>
+  <form onsubmit="saveBomForm(event)">
+    <div class="form-grid">
+      <div class="field"><label>Project Slug *</label><input id="bfSlug" required placeholder="rover-v2" /></div>
+      <div class="field"><label>Title</label><input id="bfTitle" placeholder="Autonomous Rover V2" /></div>
+    </div>
+    <div class="field">
+      <label>Items (one per line: <code>SKU xQTY</code>, e.g. <code>MCU-001 x1</code>)</label>
+      <textarea id="bfItems" rows="6" class="mono" placeholder="MCU-001 x1&#10;SEN-002 x2"></textarea>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+      <button type="button" onclick="document.getElementById('bomDialog').close()">Cancel</button>
+      <button type="submit" class="btn-primary">Save BOM</button>
+    </div>
+  </form>
+</dialog>
+
+<datalist id="catList"></datalist>
+<datalist id="locList"></datalist>
+<datalist id="supList"></datalist>
+<div id="toast" class="toast"></div>
+
+<script>
+const DEFAULT_PRESET = "__DEFAULT_PRESET__";
+const WIKI_PORT = "__WIKI_PORT__";
+let state = {
+  parts: [],
+  locations: [],
+  suppliers: [],
+  boms: [],
+  valuation: null,
+  reorder: [],
+  presets: []
+};
+let camStream = null;
+let camTimer = null;
+
+document.getElementById("wikiHomeLink").href =
+  window.location.protocol + "//" + window.location.hostname + ":" + WIKI_PORT + "/";
+
+document.getElementById("scanMode").addEventListener("change", () => {
+  const mode = document.getElementById("scanMode").value;
+  document.getElementById("scanMoveTarget").classList.toggle("hidden", mode !== "move");
+});
+
+document.getElementById("scanInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    handleScanSubmit();
+  }
+});
+
+function showToast(msg, isErr = false) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.style.borderColor = isErr ? "var(--bad)" : "var(--accent)";
+  t.style.display = "block";
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => { t.style.display = "none"; }, 4200);
+}
+
+function esc(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+async function api(url, opts = {}) {
+  const res = await fetch(url, opts);
+  const ct = res.headers.get("content-type") || "";
+  if (!res.ok) {
+    let msg = "HTTP " + res.status;
+    if (ct.includes("json")) {
+      const j = await res.json();
+      msg = j.error || msg;
+    } else {
+      msg = await res.text();
+    }
+    throw new Error(msg);
+  }
+  if (ct.includes("json")) return res.json();
+  return res;
+}
+
+async function refreshAll() {
+  try {
+    const [parts, locations, suppliers, boms, valuation, reorder, presets] = await Promise.all([
+      api("/api/parts"),
+      api("/api/locations"),
+      api("/api/suppliers"),
+      api("/api/boms"),
+      api("/api/valuation"),
+      api("/api/reorder"),
+      api("/api/labels/presets")
+    ]);
+    state = { parts, locations, suppliers, boms, valuation, reorder, presets };
+    updateHeaderStats();
+    populateSelects();
+    renderInventoryTable();
+    renderLocationsTable();
+    renderSuppliersAndCosts();
+    renderBoms();
+    populateLabelTargets();
+    updateLabelPreview();
+  } catch (err) {
+    showToast("Failed to load data: " + err.message, true);
+  }
+}
+
+function updateHeaderStats() {
+  const v = state.valuation;
+  if (!v) return;
+  document.getElementById("statSkus").innerHTML = "SKUs: <b>" + v.total_skus + "</b>";
+  document.getElementById("statUnits").innerHTML = "Units: <b>" + v.total_units + "</b>";
+  document.getElementById("statValue").innerHTML = "Value: <b>$" + v.total_value.toFixed(2) + "</b>";
+  document.getElementById("statLow").innerHTML = "Low Stock: <b>" + v.low_stock_skus + "</b>";
+}
+
+function populateSelects() {
+  const cats = [...new Set(state.parts.map(p => p.category))].sort();
+  const catSel = document.getElementById("invCatFilter");
+  const prevCat = catSel.value;
+  catSel.innerHTML = "<option value=''>All Categories</option>" + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  catSel.value = prevCat;
+  document.getElementById("catList").innerHTML = cats.map(c => `<option value="${esc(c)}">`).join("");
+
+  const locSel = document.getElementById("invLocFilter");
+  const prevLoc = locSel.value;
+  locSel.innerHTML = "<option value=''>All Locations</option>" + state.locations.map(l => `<option value="${esc(l.code)}">${esc(l.code)} (${esc(l.name)})</option>`).join("");
+  locSel.value = prevLoc;
+  document.getElementById("locList").innerHTML = state.locations.map(l => `<option value="${esc(l.code)}">`).join("");
+
+  const moveSel = document.getElementById("scanMoveTarget");
+  const prevMove = moveSel.value;
+  moveSel.innerHTML = state.locations.map(l => `<option value="${esc(l.code)}">${esc(l.code)}</option>`).join("");
+  if (prevMove) moveSel.value = prevMove;
+
+  const supSel = document.getElementById("invSupFilter");
+  const prevSup = supSel.value;
+  supSel.innerHTML = "<option value=''>All Suppliers</option>" + state.suppliers.map(s => `<option value="${esc(s.name)}">${esc(s.name)}</option>`).join("");
+  supSel.value = prevSup;
+  document.getElementById("supList").innerHTML = state.suppliers.map(s => `<option value="${esc(s.name)}">`).join("");
+
+  const presetSel = document.getElementById("lblPreset");
+  if (!presetSel.options.length && state.presets.length) {
+    presetSel.innerHTML = state.presets.map(p => `<option value="${esc(p.id)}">${esc(p.name)} (${p.width_mm}x${p.height_mm}mm)</option>`).join("");
+    presetSel.value = DEFAULT_PRESET;
+  }
+}
+
+function switchTab(name) {
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("hidden", p.id !== "tab-" + name));
+}
+
+function renderInventoryTable() {
+  const q = document.getElementById("invSearch").value.trim().toLowerCase();
+  const cat = document.getElementById("invCatFilter").value.toLowerCase();
+  const loc = document.getElementById("invLocFilter").value.toLowerCase();
+  const sup = document.getElementById("invSupFilter").value.toLowerCase();
+  const lowOnly = document.getElementById("invLowOnly").checked;
+
+  const filtered = state.parts.filter(p => {
+    if (lowOnly && !p.low_stock) return false;
+    if (cat && p.category.toLowerCase() !== cat) return false;
+    if (loc && (p.location_code || "").toLowerCase() !== loc) return false;
+    if (sup && (p.primary_supplier_name || "").toLowerCase() !== sup) return false;
+    if (q) {
+      const hay = [p.sku, p.name, p.spec, p.package, p.location_code, p.primary_supplier_name, p.mpn, p.supplier_sku, p.projects_tags].join(" ").toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const tbody = document.getElementById("invTbody");
+  if (!filtered.length) {
+    tbody.innerHTML = "<tr><td colspan='10' style='color:var(--muted)'>No parts match the current filter.</td></tr>";
+    return;
+  }
+  tbody.innerHTML = filtered.map(p => {
+    const qtyClass = p.low_stock ? "style='color:var(--bad);font-weight:700'" : "";
+    const locBtn = p.location_code
+      ? `<button type="button" class="btn-sm mono" onclick="filterByLocation('${esc(p.location_code)}')">${esc(p.location_code)}</button>`
+      : "-";
+    const supInfo = [p.primary_supplier_name, p.mpn].filter(Boolean).join(" / ") || "-";
+    return `<tr>
+      <td class="mono"><b>${esc(p.sku)}</b><br><small style="color:var(--muted)">${esc(p.category)}</small></td>
+      <td><b>${esc(p.name)}</b><br><small style="color:var(--muted)">${esc(p.spec)}</small></td>
+      <td>${esc(p.package)}</td>
+      <td ${qtyClass}>${p.qty}</td>
+      <td>${p.min_qty}</td>
+      <td>$${p.unit_cost.toFixed(2)}</td>
+      <td>$${p.extended_value.toFixed(2)}</td>
+      <td>${locBtn}</td>
+      <td>${esc(supInfo)}</td>
+      <td style="white-space:nowrap">
+        <button type="button" class="btn-sm" onclick="adjustStock('${esc(p.sku)}', -1)">-1</button>
+        <button type="button" class="btn-sm" onclick="adjustStock('${esc(p.sku)}', 1)">+1</button>
+        <button type="button" class="btn-sm" onclick="openLabelFor('part','${esc(p.sku)}')">Label</button>
+        <button type="button" class="btn-sm" onclick="openPartModal('${esc(p.sku)}')">Edit</button>
+        <button type="button" class="btn-sm btn-danger" onclick="deletePart('${esc(p.sku)}')">Del</button>
+      </td>
+    </tr>`;
+  }).join("");
+}
+
+function filterByLocation(code) {
+  switchTab("inventory");
+  document.getElementById("invLocFilter").value = code;
+  renderInventoryTable();
+}
+
+async function adjustStock(sku, delta, reason = "adjust") {
+  try {
+    const p = await api("/api/parts/" + encodeURIComponent(sku) + "/adjust", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ delta, reason })
+    });
+    showToast(`${p.sku} stock updated to ${p.qty}`);
+    await refreshAll();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function deletePart(sku) {
+  if (!confirm("Delete part " + sku + "?")) return;
+  try {
+    await api("/api/parts/" + encodeURIComponent(sku), { method: "DELETE" });
+    showToast("Deleted " + sku);
+    await refreshAll();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+function openPartModal(sku) {
+  const dlg = document.getElementById("partDialog");
+  const p = sku ? state.parts.find(x => x.sku === sku) : null;
+  document.getElementById("partModalTitle").textContent = p ? "Edit Part " + p.sku : "Add New Part";
+  document.getElementById("pfSku").value = p ? p.sku : "";
+  document.getElementById("pfSku").readOnly = !!p;
+  document.getElementById("pfCat").value = p ? p.category : "microcontrollers";
+  document.getElementById("pfName").value = p ? p.name : "";
+  document.getElementById("pfSpec").value = p ? p.spec : "";
+  document.getElementById("pfPkg").value = p ? p.package : "";
+  document.getElementById("pfQty").value = p ? p.qty : 1;
+  document.getElementById("pfMin").value = p ? p.min_qty : 1;
+  document.getElementById("pfCost").value = p ? p.unit_cost.toFixed(2) : "0.00";
+  document.getElementById("pfLoc").value = p ? (p.location_code || "") : "";
+  document.getElementById("pfSup").value = p ? (p.primary_supplier_name || "") : "";
+  document.getElementById("pfMpn").value = p ? p.mpn : "";
+  document.getElementById("pfSupSku").value = p ? p.supplier_sku : "";
+  document.getElementById("pfUrl").value = p ? p.product_url : "";
+  document.getElementById("pfDsUrl").value = p ? p.datasheet_url : "";
+  document.getElementById("pfProj").value = p ? p.projects_tags : "-";
+  document.getElementById("pfBarcode").value = p ? p.barcode_value : "";
+  document.getElementById("pfNotes").value = p ? p.notes : "";
+  dlg.showModal();
+}
+
+async function savePartForm(e) {
+  e.preventDefault();
+  const payload = {
+    sku: document.getElementById("pfSku").value.trim(),
+    category: document.getElementById("pfCat").value.trim(),
+    name: document.getElementById("pfName").value.trim(),
+    spec: document.getElementById("pfSpec").value.trim(),
+    package: document.getElementById("pfPkg").value.trim(),
+    qty: parseInt(document.getElementById("pfQty").value || "0", 10),
+    min_qty: parseInt(document.getElementById("pfMin").value || "1", 10),
+    unit_cost: parseFloat(document.getElementById("pfCost").value || "0"),
+    location_code: document.getElementById("pfLoc").value.trim() || null,
+    supplier_name: document.getElementById("pfSup").value.trim() || null,
+    mpn: document.getElementById("pfMpn").value.trim(),
+    supplier_sku: document.getElementById("pfSupSku").value.trim(),
+    product_url: document.getElementById("pfUrl").value.trim(),
+    datasheet_url: document.getElementById("pfDsUrl").value.trim(),
+    projects_tags: document.getElementById("pfProj").value.trim() || "-",
+    barcode_value: document.getElementById("pfBarcode").value.trim(),
+    notes: document.getElementById("pfNotes").value.trim()
+  };
+  try {
+    await api("/api/parts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    document.getElementById("partDialog").close();
+    showToast("Saved " + payload.sku);
+    await refreshAll();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+function renderLocationsTable() {
+  const tbody = document.getElementById("locTbody");
+  tbody.innerHTML = state.locations.map(l => {
+    const zone = [l.area, l.rack, l.drawer].filter(Boolean).join(" / ") || "-";
+    return `<tr>
+      <td><input type="checkbox" class="bin-chk" value="${esc(l.code)}" /></td>
+      <td class="mono"><b>${esc(l.code)}</b></td>
+      <td>${esc(l.name)}</td>
+      <td>${esc(zone)}</td>
+      <td class="mono">${esc(l.barcode_value)}</td>
+      <td>${l.part_count}</td>
+      <td>${l.total_qty}</td>
+      <td>$${l.total_value.toFixed(2)}</td>
+      <td style="white-space:nowrap">
+        <button type="button" class="btn-sm" onclick="filterByLocation('${esc(l.code)}')">Parts</button>
+        <button type="button" class="btn-sm" onclick="openLabelFor('bin','${esc(l.code)}')">Label</button>
+        <a class="btn btn-sm" target="_blank" href="/api/labels/bin/${encodeURIComponent(l.code)}.pdf?preset=ql62x42&barcode=combo">PDF</a>
+        <button type="button" class="btn-sm" onclick="openLocModal('${esc(l.code)}')">Edit</button>
+      </td>
+    </tr>`;
+  }).join("");
+}
+
+function toggleAllBinChecks(checked) {
+  document.querySelectorAll(".bin-chk").forEach(c => { c.checked = checked; });
+}
+
+async function printSelectedBinLabels() {
+  const selected = [...document.querySelectorAll(".bin-chk:checked")].map(c => ({ kind: "bin", id: c.value, copies: 1 }));
+  if (!selected.length) {
+    showToast("Select one or more bins first", true);
+    return;
+  }
+  await openBatchPdf({ preset: "ql62x42", barcode: "combo", items: selected });
+}
+
+function openLocModal(code) {
+  const l = code ? state.locations.find(x => x.code === code) : null;
+  document.getElementById("locModalTitle").textContent = l ? "Edit Location " + l.code : "Add Location";
+  document.getElementById("lfCode").value = l ? l.code : "";
+  document.getElementById("lfName").value = l ? l.name : "";
+  document.getElementById("lfArea").value = l ? l.area : "";
+  document.getElementById("lfRack").value = l ? l.rack : "";
+  document.getElementById("lfDrawer").value = l ? l.drawer : "";
+  document.getElementById("lfBarcode").value = l ? l.barcode_value : "";
+  document.getElementById("lfDesc").value = l ? l.description : "";
+  document.getElementById("locDialog").showModal();
+}
+
+async function saveLocForm(e) {
+  e.preventDefault();
+  const payload = {
+    code: document.getElementById("lfCode").value.trim(),
+    name: document.getElementById("lfName").value.trim(),
+    area: document.getElementById("lfArea").value.trim(),
+    rack: document.getElementById("lfRack").value.trim(),
+    drawer: document.getElementById("lfDrawer").value.trim(),
+    barcode_value: document.getElementById("lfBarcode").value.trim(),
+    description: document.getElementById("lfDesc").value.trim()
+  };
+  try {
+    await api("/api/locations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    document.getElementById("locDialog").close();
+    showToast("Location saved");
+    await refreshAll();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+function renderSuppliersAndCosts() {
+  const v = state.valuation;
+  if (v) {
+    document.getElementById("valKpis").innerHTML = [
+      ["Total SKUs", v.total_skus],
+      ["Total Units", v.total_units],
+      ["Inventory Value", "$" + v.total_value.toFixed(2)],
+      ["Est. Restock Cost", "$" + v.estimated_restock_cost.toFixed(2)]
+    ].map(([k, val]) => `<div class="kpi"><div class="label">${k}</div><div class="val">${val}</div></div>`).join("");
+
+    document.getElementById("valCatBody").innerHTML = v.by_category.map(c =>
+      `<tr><td>${esc(c.category)}</td><td>${c.sku_count}</td><td>${c.total_units}</td><td>$${c.total_value.toFixed(2)}</td><td>${c.low_stock_count}</td></tr>`
+    ).join("");
+    document.getElementById("valLocBody").innerHTML = v.by_location.map(l =>
+      `<tr><td class="mono">${esc(l.location_code)}</td><td>${l.sku_count}</td><td>${l.total_units}</td><td>$${l.total_value.toFixed(2)}</td></tr>`
+    ).join("");
+  }
+
+  document.getElementById("supTbody").innerHTML = state.suppliers.map(s => `<tr>
+    <td><b>${esc(s.name)}</b></td>
+    <td>${esc(s.currency)}</td>
+    <td>${s.lead_time_days}d</td>
+    <td>${s.part_count}</td>
+    <td>$${s.total_value.toFixed(2)}</td>
+    <td>${s.website ? `<a href="${esc(s.website)}" target="_blank" rel="noopener">Open</a>` : "-"}</td>
+    <td>${esc(s.shipping_notes || "-")}</td>
+    <td><button type="button" class="btn-sm" onclick="openSupplierModal(${s.id})">Edit</button></td>
+  </tr>`).join("");
+
+  const rBox = document.getElementById("reorderBox");
+  if (!state.reorder.length) {
+    rBox.innerHTML = "<p style='color:var(--ok)'>All parts are above minimum stock thresholds.</p>";
+  } else {
+    rBox.innerHTML = state.reorder.map(g => `
+      <div style="margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <strong>${esc(g.supplier_name)} (${g.lead_time_days}d lead)</strong>
+          <span>Order Est: <b>$${g.group_total_cost.toFixed(2)}</b></span>
+        </div>
+        <table>
+          <thead><tr><th>SKU</th><th>Part</th><th>Have/Min</th><th>Order Qty</th><th>Unit</th><th>Est Cost</th><th>Supplier SKU / MPN</th></tr></thead>
+          <tbody>${g.items.map(i => `<tr>
+            <td class="mono">${esc(i.sku)}</td><td>${esc(i.part_name)}</td><td>${i.qty}/${i.min_qty}</td>
+            <td><b>${i.suggested_order_qty}</b></td><td>$${i.unit_cost.toFixed(2)}</td><td>$${i.est_order_cost.toFixed(2)}</td>
+            <td class="mono">${esc([i.supplier_sku, i.mpn].filter(Boolean).join(" / ") || "-")}</td>
+          </tr>`).join("")}</tbody>
+        </table>
+      </div>
+    `).join("");
+  }
+}
+
+function openSupplierModal(id) {
+  const s = id ? state.suppliers.find(x => x.id === id) : null;
+  document.getElementById("supModalTitle").textContent = s ? "Edit Supplier " + s.name : "Add Supplier";
+  document.getElementById("sfId").value = s ? s.id : "";
+  document.getElementById("sfName").value = s ? s.name : "";
+  document.getElementById("sfWeb").value = s ? s.website : "";
+  document.getElementById("sfAcct").value = s ? s.account_url : "";
+  document.getElementById("sfCurr").value = s ? s.currency : "USD";
+  document.getElementById("sfLead").value = s ? s.lead_time_days : 3;
+  document.getElementById("sfShip").value = s ? s.shipping_notes : "";
+  document.getElementById("sfNotes").value = s ? s.notes : "";
+  document.getElementById("supDialog").showModal();
+}
+
+async function saveSupForm(e) {
+  e.preventDefault();
+  const id = document.getElementById("sfId").value;
+  const payload = {
+    name: document.getElementById("sfName").value.trim(),
+    website: document.getElementById("sfWeb").value.trim(),
+    account_url: document.getElementById("sfAcct").value.trim(),
+    currency: document.getElementById("sfCurr").value.trim() || "USD",
+    lead_time_days: parseInt(document.getElementById("sfLead").value || "3", 10),
+    shipping_notes: document.getElementById("sfShip").value.trim(),
+    notes: document.getElementById("sfNotes").value.trim()
+  };
+  try {
+    await api(id ? "/api/suppliers/" + id : "/api/suppliers", {
+      method: id ? "PUT" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    document.getElementById("supDialog").close();
+    showToast("Supplier saved");
+    await refreshAll();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+function renderBoms() {
+  const el = document.getElementById("bomsContainer");
+  if (!state.boms.length) {
+    el.innerHTML = "<div class='card'>No project BOMs found yet.</div>";
+    return;
+  }
+  el.innerHTML = state.boms.map(b => `
+    <div class="card">
+      <div class="toolbar">
+        <strong style="font-size:1rem">${esc(b.title)} <small class="mono" style="color:var(--muted)">(${esc(b.slug)})</small></strong>
+        <span class="badge ${b.ready ? "badge-ok" : "badge-bad"}">${b.ready ? "READY" : "SHORTAGE"}</span>
+        <span style="margin-left:auto">BOM Cost: <b>$${b.total_cost.toFixed(2)}</b>${b.shortage_cost > 0 ? ` | Shortage: <b style="color:var(--bad)">$${b.shortage_cost.toFixed(2)}</b>` : ""}</span>
+        <button type="button" class="btn-sm" onclick="printBomLabels('${esc(b.slug)}')">Print BOM Labels (PDF)</button>
+        <button type="button" class="btn-sm btn-primary" onclick="deductBom('${esc(b.slug)}')">Deduct 1 Build</button>
+      </div>
+      <table>
+        <thead><tr><th>SKU</th><th>Part</th><th>Need</th><th>Have</th><th>Bin</th><th>Supplier</th><th>Line Cost</th><th>Status</th></tr></thead>
+        <tbody>${b.items.map(i => `<tr>
+          <td class="mono">${esc(i.sku)}</td><td>${esc(i.part_name)}</td><td>${i.need}</td><td>${i.have}</td>
+          <td class="mono">${esc(i.location_code)}</td><td>${esc(i.supplier_name)}</td>
+          <td>$${i.line_cost.toFixed(2)}</td>
+          <td><span class="badge ${i.ok ? "badge-ok" : "badge-bad"}">${i.ok ? "OK" : "SHORT " + i.shortage}</span></td>
+        </tr>`).join("")}</tbody>
+      </table>
+    </div>
+  `).join("");
+}
+
+function openBomModal() {
+  document.getElementById("bfSlug").value = "";
+  document.getElementById("bfTitle").value = "";
+  document.getElementById("bfItems").value = "";
+  document.getElementById("bomDialog").showModal();
+}
+
+async function saveBomForm(e) {
+  e.preventDefault();
+  const lines = document.getElementById("bfItems").value.split("\n");
+  const items = [];
+  for (const raw of lines) {
+    const m = raw.trim().match(/^([A-Za-z0-9_-]+)\s*[xX* ]\s*(\d+)$/);
+    if (m) items.push({ sku: m[1].toUpperCase(), qty_needed: parseInt(m[2], 10), notes: "" });
+  }
+  try {
+    await api("/api/boms", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        slug: document.getElementById("bfSlug").value.trim(),
+        title: document.getElementById("bfTitle").value.trim(),
+        status: "active",
+        notes: "",
+        items
+      })
+    });
+    document.getElementById("bomDialog").close();
+    showToast("BOM saved");
+    await refreshAll();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function deductBom(slug) {
+  if (!confirm("Deduct 1x BOM stock for " + slug + "?")) return;
+  try {
+    await api("/api/boms/" + encodeURIComponent(slug) + "/deduct", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ multiplier: 1 })
+    });
+    showToast("Deducted BOM " + slug);
+    await refreshAll();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function printBomLabels(slug) {
+  const b = state.boms.find(x => x.slug === slug);
+  if (!b) return;
+  const items = b.items.map(i => ({ kind: "part", id: i.sku, copies: 1 }));
+  await openBatchPdf({ preset: DEFAULT_PRESET, barcode: "combo", items });
+}
+
+async function openBatchPdf(payload) {
+  try {
+    const res = await fetch("/api/labels/batch.pdf", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const blob = await res.blob();
+    window.open(URL.createObjectURL(blob), "_blank");
+  } catch (err) {
+    showToast("Batch PDF failed: " + err.message, true);
+  }
+}
+
+function populateLabelTargets() {
+  const kind = document.getElementById("lblKind").value;
+  const sel = document.getElementById("lblTarget");
+  const prev = sel.value;
+  if (kind === "bin") {
+    sel.innerHTML = state.locations.map(l => `<option value="${esc(l.code)}">${esc(l.code)} - ${esc(l.name)}</option>`).join("");
+  } else {
+    sel.innerHTML = state.parts.map(p => `<option value="${esc(p.sku)}">${esc(p.sku)} - ${esc(p.name)}</option>`).join("");
+  }
+  if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+}
+
+function openLabelFor(kind, id) {
+  switchTab("labels");
+  document.getElementById("lblKind").value = kind;
+  populateLabelTargets();
+  document.getElementById("lblTarget").value = id;
+  if (kind === "bin") document.getElementById("lblPreset").value = "ql62x42";
+  updateLabelPreview();
+}
+
+function currentLabelUrl(ext, extra = "") {
+  const kind = document.getElementById("lblKind").value;
+  const target = document.getElementById("lblTarget").value;
+  const barcode = document.getElementById("lblBarcode").value;
+  const preset = document.getElementById("lblPreset").value || DEFAULT_PRESET;
+  if (!target) return null;
+  return `/api/labels/${kind}/${encodeURIComponent(target)}.${ext}?barcode=${encodeURIComponent(barcode)}&preset=${encodeURIComponent(preset)}${extra}`;
+}
+
+async function updateLabelPreview() {
+  const url = currentLabelUrl("svg");
+  const stage = document.getElementById("lblPreviewStage");
+  if (!url) {
+    stage.textContent = "No parts or locations available.";
+    return;
+  }
+  try {
+    const res = await fetch(url);
+    stage.innerHTML = await res.text();
+  } catch (err) {
+    stage.textContent = "Error: " + err.message;
+  }
+}
+
+function printCurrentLabel() {
+  const url = currentLabelUrl("html", "&print=1");
+  if (url) window.open(url, "_blank");
+}
+
+function downloadCurrentLabelPdf() {
+  const url = currentLabelUrl("pdf");
+  if (url) window.open(url, "_blank");
+}
+
+function downloadCurrentLabelSvg() {
+  const url = currentLabelUrl("svg");
+  if (url) window.open(url, "_blank");
+}
+
+async function handleScanSubmit() {
+  const raw = document.getElementById("scanInput").value.trim();
+  if (!raw) return;
+  await processScannedCode(raw);
+}
+
+async function processScannedCode(raw) {
+  try {
+    const res = await api("/api/barcodes/resolve?code=" + encodeURIComponent(raw));
+    const mode = document.getElementById("scanMode").value;
+    if (res.match_kind === "location" && res.location) {
+      filterByLocation(res.location.code);
+      showToast(`Bin ${res.location.code}: ${res.location.part_count} SKUs ($${res.location.total_value.toFixed(2)})`);
+      return;
+    }
+    if (res.match_kind === "part" && res.part) {
+      const sku = res.part.sku;
+      if (mode === "checkin") {
+        await adjustStock(sku, res.parsed_qty || 1, "scan_in");
+      } else if (mode === "checkout") {
+        await adjustStock(sku, -1, "scan_out");
+      } else if (mode === "move") {
+        const dest = document.getElementById("scanMoveTarget").value;
+        await api("/api/parts/" + encodeURIComponent(sku) + "/move", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ location_code: dest, note: "Scanned move" })
+        });
+        showToast(`Moved ${sku} -> ${dest}`);
+        await refreshAll();
+      } else {
+        switchTab("inventory");
+        document.getElementById("invSearch").value = sku;
+        renderInventoryTable();
+        showToast(`Found ${sku}: ${res.part.name} (Qty ${res.part.qty}, Bin ${res.part.location_code || "-"})`);
+      }
+      return;
+    }
+    showToast(`Unmatched barcode '${raw}'${res.parsed_mpn ? " (MPN: " + res.parsed_mpn + ")" : ""}`, true);
+  } catch (err) {
+    showToast("Lookup failed: " + err.message, true);
+  }
+}
+
+async function handleScanFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append("file", file);
+  try {
+    const res = await api("/api/barcodes/decode", { method: "POST", body: fd });
+    if (!res.barcodes.length) {
+      showToast("No barcode detected in image", true);
+      return;
+    }
+    const first = res.barcodes[0];
+    document.getElementById("scanInput").value = first.raw_text;
+    showToast(`Decoded ${first.format} via ${first.engine}: ${first.raw_text}`);
+    await processScannedCode(first.raw_text);
+  } catch (err) {
+    showToast("Decode failed: " + err.message, true);
+  } finally {
+    e.target.value = "";
+  }
+}
+
+async function toggleCamera() {
+  if (camStream) {
+    stopCamera();
+    return;
+  }
+  const box = document.getElementById("camBox");
+  const video = document.getElementById("camVideo");
+  const status = document.getElementById("camStatus");
+  box.classList.add("open");
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    video.srcObject = camStream;
+    if ("BarcodeDetector" in window) {
+      status.textContent = "Live BarcodeDetector active...";
+      const detector = new BarcodeDetector({ formats: ["qr_code", "code_128", "ean_13", "data_matrix", "code_39"] });
+      camTimer = setInterval(async () => {
+        try {
+          const hits = await detector.detect(video);
+          if (hits.length) {
+            document.getElementById("scanInput").value = hits[0].rawValue;
+            await processScannedCode(hits[0].rawValue);
+          }
+        } catch {}
+      }, 450);
+    } else {
+      status.textContent = "Using server-side frame decoder (zbar/rqrr)...";
+      camTimer = setInterval(captureFrameNow, 900);
+    }
+  } catch (err) {
+    status.textContent = "Camera unavailable: " + err.message;
+  }
+}
+
+async function captureFrameNow() {
+  const video = document.getElementById("camVideo");
+  if (!video.videoWidth) return;
+  const c = document.createElement("canvas");
+  c.width = video.videoWidth;
+  c.height = video.videoHeight;
+  c.getContext("2d").drawImage(video, 0, 0);
+  const dataUrl = c.toDataURL("image/png");
+  try {
+    const res = await api("/api/barcodes/decode", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image_base64: dataUrl })
+    });
+    if (res.barcodes.length) {
+      const hit = res.barcodes[0];
+      document.getElementById("scanInput").value = hit.raw_text;
+      await processScannedCode(hit.raw_text);
+    }
+  } catch {}
+}
+
+function stopCamera() {
+  clearInterval(camTimer);
+  camTimer = null;
+  if (camStream) {
+    camStream.getTracks().forEach(t => t.stop());
+    camStream = null;
+  }
+  document.getElementById("camBox").classList.remove("open");
+}
+
+async function triggerExport() {
+  try {
+    await api("/api/export", { method: "POST" });
+    showToast("Exported snapshot.json & Markdown tables");
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+refreshAll();
+</script>
+</body>
+</html>

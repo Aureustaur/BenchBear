@@ -1,0 +1,18 @@
+# Example configuration when running BenchBear inside Kodiak's ProjectsWiki
+# Place at ~/.config/kodiak/wiki.toml
+
+site_name = "BenchBear"
+projects_dir = "~/Projects"
+data_dir = "./data"
+site_domain = "wiki.local"
+
+ollama_url = "http://127.0.0.1:11434"
+ollama_model = "qwen2.5-coder:7b"
+
+port_web = 8000
+port_api = 8765
+port_inventory = 8090
+
+default_currency = "USD"
+default_label_preset = "2x1"
+overrides_file = "~/.config/kodiak/project_overrides.json"

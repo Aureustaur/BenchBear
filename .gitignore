@@ -1,0 +1,29 @@
+# Build & generated artifacts
+/target/
+/site/
+/__pycache__/
+*.pyc
+/logs/
+/labels/
+
+# Local private database, snapshots, audit logs, and generated docs
+/data/
+/mkdocs.yml
+/wiki.toml
+/project_overrides.json
+/projects_inventory.json
+/ProjectsWiki-source/
+
+# Keep user's personal project docs out of git; ship only clean demo/hub docs
+/docs/*.md
+!/docs/index.md
+!/docs/inventory-hub.md
+!/docs/demo-project.md
+/docs/projects.json
+/docs/inventory/
+/docs/projects/
+
+# Keep user's personal project BOMs out of git; ship clean examples
+/projects/*.md
+!/projects/demo-project.md
+!/projects/rover.md
