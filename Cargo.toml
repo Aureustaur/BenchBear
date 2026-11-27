@@ -1,6 +1,10 @@
 [package]
 name = "benchbear"
-version = "0.2.0"
+version = "1.0.0"
+authors = ["Aureus K'Tharr"]
+repository = "https://github.com/morganlowe/BenchBear"
+readme = "README.md"
+keywords = ["inventory", "barcode", "labels", "wiki", "electronics"]
 edition = "2021"
 license = "GPL-3.0-only"
 description = "BenchBear - Local-first hardware projects wiki, parts inventory, bin locations, suppliers, costs, and 1D/2D thermal barcode label engine"

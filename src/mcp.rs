@@ -58,7 +58,7 @@ pub fn handle_request(msg: &Value, cfg: &AppConfig, db: &Database) -> Option<Val
             "result": {
                 "protocolVersion": "2024-11-05",
                 "capabilities": { "tools": {} },
-                "serverInfo": { "name": "benchbear-mcp", "version": "0.2.0" }
+                "serverInfo": { "name": "benchbear-mcp", "version": env!("CARGO_PKG_VERSION") }
             }
         })),
         "notifications/initialized" => None,

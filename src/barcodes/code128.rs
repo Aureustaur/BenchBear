@@ -34,6 +34,7 @@ pub struct Code128Encoded {
     pub total_modules: usize,
     /// Black bar runs (x_mod, w_mod)
     pub bars: Vec<Code128Run>,
+    #[allow(dead_code)]
     pub checksum: usize,
 }
 

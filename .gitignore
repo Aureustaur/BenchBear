@@ -5,6 +5,7 @@
 *.pyc
 /logs/
 /labels/
+/dist/
 
 # Local private database, snapshots, audit logs, and generated docs
 /data/

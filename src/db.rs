@@ -12,6 +12,7 @@ use crate::models::*;
 
 pub struct Database {
     conn: Mutex<Connection>,
+    #[allow(dead_code)]
     pub db_path: Option<PathBuf>,
     pub audit_log_path: Option<PathBuf>,
 }
@@ -34,6 +35,7 @@ impl Database {
         Ok(db)
     }
 
+    #[cfg(test)]
     pub fn open_in_memory() -> Result<Self> {
         let conn = Connection::open_in_memory()?;
         configure_connection(&conn)?;
