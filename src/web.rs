@@ -1,5 +1,5 @@
 use anyhow::Result;
-use axum::extract::{FromRequest, Multipart, Path as AxumPath, Query, State};
+use axum::extract::{DefaultBodyLimit, FromRequest, Multipart, Path as AxumPath, Query, State};
 use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{delete, get, post, put};
@@ -51,7 +51,10 @@ pub async fn run_server(host: String, port: u16, cfg: AppConfig, db: Arc<Databas
         .route("/api/health", get(health_handler))
         .route("/api/updates/check", get(check_updates_handler))
         .route("/api/parts", get(list_parts_handler).post(create_part_handler))
-        .route("/api/parts/fetch-url", post(fetch_url_handler))
+        .route(
+            "/api/parts/fetch-url",
+            post(fetch_url_handler).layer(DefaultBodyLimit::max(8 * 1024 * 1024)),
+        )
         .route(
             "/api/parts/:sku",
             get(get_part_handler)
@@ -206,7 +209,7 @@ async fn create_part_handler(
             }
         }
     }
-    let _ = export::sync_all(&st.db, &st.cfg);
+    let _ = export::sync_portable(&st.db, &st.cfg);
     Ok(Json(part))
 }
 
@@ -248,7 +251,7 @@ async fn update_part_handler(
             }
         }
     }
-    let _ = export::sync_all(&st.db, &st.cfg);
+    let _ = export::sync_portable(&st.db, &st.cfg);
     Ok(Json(part))
 }
 
@@ -263,7 +266,7 @@ async fn delete_part_handler(
     if !deleted {
         return Err(err_resp(StatusCode::NOT_FOUND, format!("SKU not found: {}", sku)));
     }
-    let _ = export::sync_all(&st.db, &st.cfg);
+    let _ = export::sync_portable(&st.db, &st.cfg);
     Ok(Json(serde_json::json!({ "deleted": true, "sku": sku })))
 }
 
@@ -276,7 +279,7 @@ async fn adjust_stock_handler(
         .db
         .adjust_stock(&sku, &req)
         .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
-    let _ = export::sync_all(&st.db, &st.cfg);
+    let _ = export::sync_portable(&st.db, &st.cfg);
     Ok(Json(part))
 }
 
@@ -289,7 +292,7 @@ async fn move_part_handler(
         .db
         .move_part(&sku, &req)
         .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
-    let _ = export::sync_all(&st.db, &st.cfg);
+    let _ = export::sync_portable(&st.db, &st.cfg);
     Ok(Json(part))
 }
 
@@ -302,7 +305,7 @@ async fn add_part_supplier_handler(
         .db
         .add_part_supplier(&sku, &req)
         .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
-    let _ = export::sync_all(&st.db, &st.cfg);
+    let _ = export::sync_portable(&st.db, &st.cfg);
     Ok(Json(rows))
 }
 
@@ -314,7 +317,7 @@ async fn delete_part_supplier_handler(
         .db
         .delete_part_supplier(&sku, ps_id)
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    let _ = export::sync_all(&st.db, &st.cfg);
+    let _ = export::sync_portable(&st.db, &st.cfg);
     Ok(Json(serde_json::json!({ "deleted": ok })))
 }
 
@@ -336,7 +339,7 @@ async fn upsert_location_handler(
         .db
         .upsert_location(&req)
         .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
-    let _ = export::sync_all(&st.db, &st.cfg);
+    let _ = export::sync_portable(&st.db, &st.cfg);
     Ok(Json(loc))
 }
 
@@ -352,7 +355,7 @@ async fn update_location_handler(
         .db
         .upsert_location(&req)
         .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
-    let _ = export::sync_all(&st.db, &st.cfg);
+    let _ = export::sync_portable(&st.db, &st.cfg);
     Ok(Json(loc))
 }
 
@@ -364,7 +367,7 @@ async fn delete_location_handler(
         .db
         .delete_location(&code)
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    let _ = export::sync_all(&st.db, &st.cfg);
+    let _ = export::sync_portable(&st.db, &st.cfg);
     Ok(Json(serde_json::json!({ "deleted": ok })))
 }
 
@@ -397,7 +400,7 @@ async fn upsert_supplier_handler(
         .db
         .upsert_supplier(&req)
         .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
-    let _ = export::sync_all(&st.db, &st.cfg);
+    let _ = export::sync_portable(&st.db, &st.cfg);
     Ok(Json(row))
 }
 
@@ -410,7 +413,7 @@ async fn update_supplier_handler(
         .db
         .update_supplier(id, &req)
         .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
-    let _ = export::sync_all(&st.db, &st.cfg);
+    let _ = export::sync_portable(&st.db, &st.cfg);
     Ok(Json(row))
 }
 
@@ -422,7 +425,7 @@ async fn delete_supplier_handler(
         .db
         .delete_supplier(id)
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    let _ = export::sync_all(&st.db, &st.cfg);
+    let _ = export::sync_portable(&st.db, &st.cfg);
     Ok(Json(serde_json::json!({ "deleted": ok })))
 }
 
@@ -442,7 +445,7 @@ async fn upsert_bom_handler(
         .db
         .upsert_bom(&req)
         .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
-    let _ = export::sync_all(&st.db, &st.cfg);
+    let _ = export::sync_portable(&st.db, &st.cfg);
     Ok(Json(bom))
 }
 
@@ -455,7 +458,7 @@ async fn deduct_bom_handler(
         .db
         .deduct_bom(&slug, &req)
         .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
-    let _ = export::sync_all(&st.db, &st.cfg);
+    let _ = export::sync_portable(&st.db, &st.cfg);
     Ok(Json(bom))
 }
 
@@ -931,15 +934,20 @@ async fn export_handler(State(st): State<AppState>) -> ApiResult<Json<serde_json
 #[derive(Deserialize)]
 struct FetchUrlReq {
     url: String,
+    #[serde(default)]
+    html: Option<String>,
 }
 
 async fn fetch_url_handler(
     State(st): State<AppState>,
     Json(req): Json<FetchUrlReq>,
 ) -> ApiResult<Json<ProductUrlDraft>> {
-    let draft = scrape::fetch_product_url(&req.url, &st.db)
-        .await
-        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
+    let draft = if let Some(raw_html) = req.html.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        scrape::parse_product_html(&req.url, raw_html, &st.db)
+    } else {
+        scrape::fetch_product_url(&req.url, &st.db).await
+    }
+    .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
     Ok(Json(draft))
 }
 
@@ -1065,7 +1073,7 @@ async fn upload_part_image_handler(
         .db
         .set_part_image(&sku, &kind, &filename)
         .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
-    let _ = export::sync_all(&st.db, &st.cfg);
+    let _ = export::sync_portable(&st.db, &st.cfg);
     Ok(Json(part))
 }
 

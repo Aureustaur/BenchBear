@@ -6,6 +6,7 @@
 <title>BenchBear — Projects, Parts, Locations &amp; Barcodes</title>
 <style>
 :root {
+  color-scheme: dark;
   --header-bg: #a42600;
   --header-dark: #7a1c00;
   --bg: #171a21;
@@ -44,11 +45,15 @@ a:hover{text-decoration:underline}
 .embed-strip .pill.warn b{color:var(--bad)}
 body.embedded .topbar{display:none}
 body.embedded .embed-strip{display:flex}
-body.embedded .container{max-width:100%;padding:8px 4px}
-.container{max-width:1560px;margin:0 auto;padding:18px 24px}
+body.embedded .container{max-width:100%;padding:8px 6px}
+body.embedded .card{padding:12px}
+body.embedded th,body.embedded td{padding:7px 8px;font-size:.88rem}
+.container{max-width:min(98vw,1800px);margin:0 auto;padding:18px 24px}
 .scan-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-bottom:14px}
 .scan-bar input[type="text"]{flex:1;min-width:240px}
 input,select,textarea{background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px 12px;font-family:var(--sans);font-size:.93rem}
+select{-webkit-appearance:none;appearance:none;background-color:var(--surface-2);color:var(--text);padding-right:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' stroke='%239aa0aa' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;cursor:pointer}
+select option{background:var(--surface-2);color:var(--text)}
 input:focus,select:focus,textarea:focus{outline:1px solid var(--accent)}
 button,.btn{background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px 12px;font-family:var(--sans);font-size:.92rem;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:border-color .15s ease,background .15s ease}
 button:hover,.btn:hover{border-color:var(--accent-soft);color:#fff}
@@ -87,8 +92,12 @@ dialog::backdrop{background:rgba(0,0,0,.74)}
 .dialog-header h3{margin:0;font-size:1.15rem;color:#f5f3f0}
 .dialog-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px 18px}
 .dialog-footer{flex:0 0 auto;background:var(--surface-2);padding:10px 18px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px;z-index:2}
+.modal-error{margin:0 18px 10px;padding:9px 12px;border-radius:7px;background:rgba(127,29,29,0.38);border:1px solid #ef4444;color:#fecaca;font-size:.86rem}
+.field-invalid{border-color:#ef4444 !important;box-shadow:0 0 0 1px rgba(239,68,68,0.45)}
+kbd{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:1px 5px;font-family:var(--mono);font-size:.76rem;color:var(--text)}
 .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:8px;margin:8px 0}
 dialog .field input,dialog .field select,dialog .field textarea{padding:6px 9px;font-size:.88rem}
+dialog .field select{padding-right:28px}
 .field label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:4px}
 .field input,.field select,.field textarea{width:100%}
 .label-stage{background:#f3f4f6;padding:20px;border-radius:8px;display:flex;align-items:center;justify-content:center;min-height:200px;border:1px dashed #6b7280}
@@ -111,7 +120,8 @@ dialog .field input,dialog .field select,dialog .field textarea{padding:6px 9px;
 .pinout-badge{display:inline-block;padding:2px 6px;border-radius:999px;font-size:.68rem;font-weight:700;background:#064e3b88;color:#34d399;border:1px solid #065f46;align-self:flex-start}
 #imgLightbox{max-width:1060px}
 #imgLightbox img{max-width:100%;max-height:76vh;object-fit:contain;display:block;margin:0 auto;background:#0b0d11;border-radius:6px;border:1px solid var(--border)}
-.desc-snippet{font-size:.78rem;color:var(--muted);max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.desc-snippet{font-size:.78rem;color:var(--muted);max-width:clamp(160px,20vw,320px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.row-actions{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .date-meta{font-size:.72rem;color:var(--muted);display:block;margin-top:2px}
 .cost-calc-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
 .cost-calc-field{display:flex;flex-direction:column;gap:2px}
@@ -414,15 +424,25 @@ dialog .field input,dialog .field select,dialog .field textarea{padding:6px 9px;
     <h3 id="partModalTitle">Add / Edit Part</h3>
     <button type="button" class="btn-sm" onclick="document.getElementById('partDialog').close()" aria-label="Close">Close</button>
   </div>
-  <form id="partForm" onsubmit="savePartForm(event)">
+  <form id="partForm" novalidate onsubmit="savePartForm(event)">
     <div class="dialog-body">
       <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:9px 11px;margin-bottom:10px">
         <label style="display:block;font-size:.78rem;color:var(--muted);margin-bottom:4px">Import from Product URL (Amazon, Adafruit, SparkFun, LCSC, DigiKey, etc.)</label>
         <div style="display:flex;gap:8px;align-items:center">
           <input id="pfImportUrl" type="url" placeholder="https://www.amazon.com/.../dp/... or store link" style="flex:1" />
           <button type="button" id="pfImportBtn" class="btn-primary" onclick="fetchPartFromUrl()">Fetch Info</button>
+          <button type="button" class="btn-sm" onclick="toggleHtmlPasteBox()" title="Paste browser Page Source HTML if store blocks direct fetch">Paste HTML</button>
         </div>
         <div id="pfImportStatus" style="font-size:.82rem;color:var(--muted);margin-top:4px"></div>
+        <div id="pfHtmlPasteBox" class="hidden" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)">
+          <div style="font-size:.79rem;color:var(--muted);margin-bottom:5px">
+            Browser fallback: open the product page in Firefox/Chrome, press <kbd>Ctrl+U</kbd> (View Source), <kbd>Ctrl+A</kbd>, <kbd>Ctrl+C</kbd>, and paste below:
+          </div>
+          <div style="display:flex;gap:8px;align-items:flex-start">
+            <textarea id="pfImportHtml" rows="3" placeholder="Paste full page HTML source here (auto-parses on paste)..." style="flex:1;font-family:var(--mono);font-size:.78rem" onpaste="setTimeout(parsePartFromHtml, 40)"></textarea>
+            <button type="button" id="pfParseHtmlBtn" class="btn-primary" onclick="parsePartFromHtml()">Parse HTML</button>
+          </div>
+        </div>
         <div class="cost-calc-bar">
           <div class="cost-calc-field">
             <label>Packs</label>
@@ -495,6 +515,7 @@ dialog .field input,dialog .field select,dialog .field textarea{padding:6px 9px;
         <div class="gallery-strip" id="pfGalleryStrip"></div>
       </div>
     </div>
+    <div id="pfFormError" class="modal-error hidden" role="alert"></div>
     <div class="dialog-footer">
       <button type="button" onclick="document.getElementById('partDialog').close()">Cancel</button>
       <button type="submit" class="btn-primary">Save Part</button>
@@ -724,7 +745,30 @@ document.getElementById("pfImportUrl").addEventListener("keydown", (e) => {
   }
 });
 
+function showModalError(msg, targetDlg) {
+  const dlg = targetDlg || document.querySelector("dialog[open]");
+  if (!dlg) return false;
+  let box = dlg.querySelector(".modal-error");
+  if (!box) {
+    box = document.createElement("div");
+    box.className = "modal-error";
+    box.setAttribute("role", "alert");
+    const footer = dlg.querySelector(".dialog-footer");
+    if (footer && footer.parentNode) {
+      footer.parentNode.insertBefore(box, footer);
+    } else {
+      dlg.appendChild(box);
+    }
+  }
+  box.textContent = msg || "";
+  box.classList.toggle("hidden", !msg);
+  return true;
+}
+
 function showToast(msg, isErr = false) {
+  if (isErr && showModalError(msg, null)) {
+    return;
+  }
   const t = document.getElementById("toast");
   t.textContent = msg;
   t.style.borderColor = isErr ? "var(--bad)" : "var(--accent)";
@@ -937,13 +981,15 @@ function renderInventoryTable() {
       <td>$${p.extended_value.toFixed(2)}</td>
       <td>${locBtn}</td>
       <td>${esc(supInfo)}</td>
-      <td style="white-space:nowrap">
-        <button type="button" class="btn-sm" onclick="adjustStock('${esc(p.sku)}', -1)">-1</button>
-        <button type="button" class="btn-sm" onclick="adjustStock('${esc(p.sku)}', 1)">+1</button>
-        ${pinoutBtn}
-        <button type="button" class="btn-sm" onclick="openLabelFor('part','${esc(p.sku)}')">Label</button>
-        <button type="button" class="btn-sm" onclick="openPartModal('${esc(p.sku)}')">Edit</button>
-        <button type="button" class="btn-sm btn-danger" onclick="deletePart('${esc(p.sku)}')">Del</button>
+      <td>
+        <div class="row-actions">
+          <button type="button" class="btn-sm" onclick="adjustStock('${esc(p.sku)}', -1)">-1</button>
+          <button type="button" class="btn-sm" onclick="adjustStock('${esc(p.sku)}', 1)">+1</button>
+          ${pinoutBtn}
+          <button type="button" class="btn-sm" onclick="openLabelFor('part','${esc(p.sku)}')">Label</button>
+          <button type="button" class="btn-sm" onclick="openPartModal('${esc(p.sku)}')">Edit</button>
+          <button type="button" class="btn-sm btn-danger" onclick="deletePart('${esc(p.sku)}')">Del</button>
+        </div>
       </td>
     </tr>`;
   }).join("");
@@ -1062,8 +1108,10 @@ async function deletePart(sku) {
   if (!confirm("Delete part " + sku + "?")) return;
   try {
     await api("/api/parts/" + encodeURIComponent(sku), { method: "DELETE" });
+    state.parts = state.parts.filter(x => x.sku !== sku);
+    renderInventoryTable();
     showToast("Deleted " + sku);
-    await refreshAll();
+    refreshAll();
   } catch (err) {
     showToast(err.message, true);
   }
@@ -1288,6 +1336,11 @@ function openPartModal(sku) {
   document.getElementById("pfNotes").value = p ? p.notes : "";
   document.getElementById("pfImportUrl").value = p ? p.product_url : "";
   document.getElementById("pfImportStatus").textContent = "";
+  document.getElementById("pfImportStatus").style.color = "var(--muted)";
+  document.getElementById("pfImportHtml").value = "";
+  document.getElementById("pfHtmlPasteBox").classList.add("hidden");
+  showModalError("", dlg);
+  dlg.querySelectorAll(".field-invalid").forEach(el => el.classList.remove("field-invalid"));
 
   imgModalState.selectedImgUrl = "";
   imgModalState.selectedPinoutUrl = "";
@@ -1313,6 +1366,86 @@ function openPartModal(sku) {
   dlg.showModal();
 }
 
+function toggleHtmlPasteBox(forceOpen) {
+  const box = document.getElementById("pfHtmlPasteBox");
+  if (!box) return;
+  if (typeof forceOpen === "boolean") {
+    box.classList.toggle("hidden", !forceOpen);
+  } else {
+    box.classList.toggle("hidden");
+  }
+  if (!box.classList.contains("hidden")) {
+    document.getElementById("pfImportHtml")?.focus();
+  }
+}
+
+function applyFetchedDraft(d, st, fromHtmlPaste = false) {
+  const skuEl = document.getElementById("pfSku");
+  if (!skuEl.readOnly && !skuEl.value.trim() && d.suggested_sku) skuEl.value = d.suggested_sku;
+  if (d.category) document.getElementById("pfCat").value = d.category;
+  if (d.name) document.getElementById("pfName").value = d.name;
+  if (d.spec) document.getElementById("pfSpec").value = d.spec;
+  if (d.package) document.getElementById("pfPkg").value = d.package;
+  if (d.pack_qty > 1) document.getElementById("pfQty").value = d.pack_qty;
+  if (d.unit_cost > 0) document.getElementById("pfCost").value = Number(d.unit_cost).toFixed(2);
+  if (d.supplier_name) document.getElementById("pfSup").value = d.supplier_name;
+  if (d.mpn) document.getElementById("pfMpn").value = d.mpn;
+  if (d.supplier_sku) document.getElementById("pfSupSku").value = d.supplier_sku;
+  if (d.url) document.getElementById("pfUrl").value = d.url;
+  if (d.datasheet_url) document.getElementById("pfDsUrl").value = d.datasheet_url;
+  if (d.description) document.getElementById("pfDesc").value = d.description;
+
+  const packQty = Math.max(1, parseInt(d.pack_qty || 1, 10));
+  const totalPrice = Number(d.total_price || 0) > 0
+    ? Number(d.total_price)
+    : (Number(d.unit_cost || 0) > 0 ? Number(d.unit_cost) * packQty : 0);
+  packCalcState.basePackQty = packQty;
+  packCalcState.basePackPrice = totalPrice;
+  document.getElementById("pfPacks").value = "1";
+  document.getElementById("pfFinalQty").value = String(packQty);
+  document.getElementById("pfQty").value = String(packQty);
+  if (totalPrice > 0) {
+    document.getElementById("pfFinalCost").value = totalPrice.toFixed(2);
+    document.getElementById("pfCost").value = (totalPrice / packQty).toFixed(2);
+  } else {
+    document.getElementById("pfFinalCost").value = "";
+  }
+  updateCalcSummary();
+
+  imgModalState.galleryImages = Array.isArray(d.images) ? d.images : [];
+  if (!imgModalState.selectedImgUrl && !imgModalState.existingPartPath && !imgModalState.pendingPartFile && imgModalState.galleryImages.length) {
+    const firstPhoto = imgModalState.galleryImages.find(x => !x.likely_pinout) || imgModalState.galleryImages[0];
+    if (firstPhoto) imgModalState.selectedImgUrl = firstPhoto.url;
+  }
+  if (!imgModalState.selectedPinoutUrl && !imgModalState.existingPinoutPath && !imgModalState.pendingPinoutFile) {
+    const firstPinout = imgModalState.galleryImages.find(x => x.likely_pinout);
+    if (firstPinout) imgModalState.selectedPinoutUrl = firstPinout.url;
+  }
+  renderImageSlots();
+  renderGalleryStrip();
+
+  if (d.warning) {
+    st.textContent = d.warning;
+    st.style.color = (d.blocked || !d.name) ? "var(--warn)" : "var(--ok)";
+  } else if (!d.name) {
+    st.textContent = `Fetched partial details from ${d.supplier_name || "store"} (no product title found). Open the page in your browser, paste View Source below, or enter Part Name manually.`;
+    st.style.color = "var(--warn)";
+  } else {
+    st.textContent = `${fromHtmlPaste ? "Parsed from pasted page source" : `Imported from ${d.supplier_name || "store"}`}${d.unit_cost > 0 ? " ($" + Number(d.unit_cost).toFixed(2) + ")" : ""}. Review fields, pick Photo/Pinout, and click Save Part.`;
+    st.style.color = "var(--ok)";
+  }
+
+  if (d.blocked || !d.fetched) {
+    toggleHtmlPasteBox(true);
+  } else if (fromHtmlPaste) {
+    document.getElementById("pfImportHtml").value = "";
+    toggleHtmlPasteBox(false);
+  }
+  if (!document.getElementById("pfName").value.trim()) {
+    document.getElementById("pfName").focus();
+  }
+}
+
 async function fetchPartFromUrl() {
   const urlEl = document.getElementById("pfImportUrl");
   const btn = document.getElementById("pfImportBtn");
@@ -1324,65 +1457,47 @@ async function fetchPartFromUrl() {
   }
   btn.disabled = true;
   st.textContent = "Fetching product metadata...";
+  st.style.color = "var(--muted)";
   try {
     const d = await api("/api/parts/fetch-url", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url })
     });
-    const skuEl = document.getElementById("pfSku");
-    if (!skuEl.readOnly && !skuEl.value.trim() && d.suggested_sku) skuEl.value = d.suggested_sku;
-    if (d.category) document.getElementById("pfCat").value = d.category;
-    if (d.name) document.getElementById("pfName").value = d.name;
-    if (d.spec) document.getElementById("pfSpec").value = d.spec;
-    if (d.package) document.getElementById("pfPkg").value = d.package;
-    if (d.pack_qty > 1) document.getElementById("pfQty").value = d.pack_qty;
-    if (d.unit_cost > 0) document.getElementById("pfCost").value = Number(d.unit_cost).toFixed(2);
-    if (d.supplier_name) document.getElementById("pfSup").value = d.supplier_name;
-    if (d.mpn) document.getElementById("pfMpn").value = d.mpn;
-    if (d.supplier_sku) document.getElementById("pfSupSku").value = d.supplier_sku;
-    if (d.url) document.getElementById("pfUrl").value = d.url;
-    if (d.datasheet_url) document.getElementById("pfDsUrl").value = d.datasheet_url;
-    if (d.description) document.getElementById("pfDesc").value = d.description;
-
-    const packQty = Math.max(1, parseInt(d.pack_qty || 1, 10));
-    const totalPrice = Number(d.total_price || 0) > 0
-      ? Number(d.total_price)
-      : (Number(d.unit_cost || 0) > 0 ? Number(d.unit_cost) * packQty : 0);
-    packCalcState.basePackQty = packQty;
-    packCalcState.basePackPrice = totalPrice;
-    document.getElementById("pfPacks").value = "1";
-    document.getElementById("pfFinalQty").value = String(packQty);
-    document.getElementById("pfQty").value = String(packQty);
-    if (totalPrice > 0) {
-      document.getElementById("pfFinalCost").value = totalPrice.toFixed(2);
-      document.getElementById("pfCost").value = (totalPrice / packQty).toFixed(2);
-    } else {
-      document.getElementById("pfFinalCost").value = "";
-    }
-    updateCalcSummary();
-
-    imgModalState.galleryImages = Array.isArray(d.images) ? d.images : [];
-    if (!imgModalState.selectedImgUrl && !imgModalState.existingPartPath && !imgModalState.pendingPartFile && imgModalState.galleryImages.length) {
-      const firstPhoto = imgModalState.galleryImages.find(x => !x.likely_pinout) || imgModalState.galleryImages[0];
-      if (firstPhoto) imgModalState.selectedImgUrl = firstPhoto.url;
-    }
-    if (!imgModalState.selectedPinoutUrl && !imgModalState.existingPinoutPath && !imgModalState.pendingPinoutFile) {
-      const firstPinout = imgModalState.galleryImages.find(x => x.likely_pinout);
-      if (firstPinout) imgModalState.selectedPinoutUrl = firstPinout.url;
-    }
-    renderImageSlots();
-    renderGalleryStrip();
-
-    if (d.warning) {
-      st.textContent = d.warning;
-      st.style.color = d.blocked ? "var(--warn)" : "var(--ok)";
-    } else {
-      st.textContent = `Imported from ${d.supplier_name || "store"}${d.unit_cost > 0 ? " ($" + Number(d.unit_cost).toFixed(2) + ")" : ""}. Review fields, pick Photo/Pinout, and click Save Part.`;
-      st.style.color = "var(--ok)";
-    }
+    applyFetchedDraft(d, st, false);
   } catch (err) {
-    st.textContent = "Fetch failed: " + err.message;
+    st.textContent = "Fetch failed: " + err.message + " You can open the URL in your browser and paste View Source (Ctrl+U -> Ctrl+A -> Ctrl+C) below.";
+    st.style.color = "var(--bad)";
+    toggleHtmlPasteBox(true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function parsePartFromHtml() {
+  const urlEl = document.getElementById("pfImportUrl");
+  const htmlEl = document.getElementById("pfImportHtml");
+  const btn = document.getElementById("pfParseHtmlBtn");
+  const st = document.getElementById("pfImportStatus");
+  const url = urlEl.value.trim() || document.getElementById("pfUrl").value.trim();
+  const html = htmlEl.value.trim();
+  if (!html) {
+    st.textContent = "Paste the page HTML source first (Ctrl+U -> Ctrl+A -> Ctrl+C in your browser).";
+    st.style.color = "var(--warn)";
+    return;
+  }
+  btn.disabled = true;
+  st.textContent = "Parsing pasted page HTML...";
+  st.style.color = "var(--muted)";
+  try {
+    const d = await api("/api/parts/fetch-url", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url, html })
+    });
+    applyFetchedDraft(d, st, true);
+  } catch (err) {
+    st.textContent = "HTML parse failed: " + err.message;
     st.style.color = "var(--bad)";
   } finally {
     btn.disabled = false;
@@ -1391,15 +1506,52 @@ async function fetchPartFromUrl() {
 
 async function savePartForm(e) {
   e.preventDefault();
+  const dlg = document.getElementById("partDialog");
+  showModalError("", dlg);
+  dlg.querySelectorAll(".field-invalid").forEach(el => el.classList.remove("field-invalid"));
+
+  const skuEl = document.getElementById("pfSku");
+  const catEl = document.getElementById("pfCat");
+  const nameEl = document.getElementById("pfName");
+  const skuVal = skuEl.value.trim();
+  const catVal = catEl.value.trim();
+  const nameVal = nameEl.value.trim();
+
+  if (!skuVal) {
+    skuEl.classList.add("field-invalid");
+    skuEl.scrollIntoView({ block: "nearest" });
+    skuEl.focus();
+    showModalError("SKU is required before saving.", dlg);
+    return;
+  }
+  if (!catVal) {
+    catEl.classList.add("field-invalid");
+    catEl.scrollIntoView({ block: "nearest" });
+    catEl.focus();
+    showModalError("Category is required before saving.", dlg);
+    return;
+  }
+  if (!nameVal) {
+    nameEl.classList.add("field-invalid");
+    nameEl.scrollIntoView({ block: "nearest" });
+    nameEl.focus();
+    showModalError("Part Name is required before saving (enter a name if URL fetch was blocked).", dlg);
+    return;
+  }
+
+  const parsedQty = parseInt(document.getElementById("pfQty").value || "0", 10);
+  const parsedMin = parseInt(document.getElementById("pfMin").value || "1", 10);
+  const parsedCost = parseFloat(document.getElementById("pfCost").value || "0");
+
   const payload = {
-    sku: document.getElementById("pfSku").value.trim(),
-    category: document.getElementById("pfCat").value.trim(),
-    name: document.getElementById("pfName").value.trim(),
+    sku: skuVal,
+    category: catVal,
+    name: nameVal,
     spec: document.getElementById("pfSpec").value.trim(),
     package: document.getElementById("pfPkg").value.trim(),
-    qty: parseInt(document.getElementById("pfQty").value || "0", 10),
-    min_qty: parseInt(document.getElementById("pfMin").value || "1", 10),
-    unit_cost: parseFloat(document.getElementById("pfCost").value || "0"),
+    qty: Number.isFinite(parsedQty) ? Math.max(0, parsedQty) : 0,
+    min_qty: Number.isFinite(parsedMin) ? Math.max(0, parsedMin) : 1,
+    unit_cost: Number.isFinite(parsedCost) ? Math.max(0, parsedCost) : 0,
     location_code: document.getElementById("pfLoc").value.trim() || null,
     supplier_name: document.getElementById("pfSup").value.trim() || null,
     mpn: document.getElementById("pfMpn").value.trim(),
@@ -1432,11 +1584,11 @@ async function savePartForm(e) {
         throw new Error(msg || `Image upload failed (${kind})`);
       }
     }
-    document.getElementById("partDialog").close();
+    dlg.close();
     showToast("Saved " + payload.sku);
     await refreshAll();
   } catch (err) {
-    showToast(err.message, true);
+    showModalError(err.message || "Failed to save part.", dlg);
   }
 }
 
@@ -1453,11 +1605,13 @@ function renderLocationsTable() {
       <td>${l.part_count}</td>
       <td>${l.total_qty}</td>
       <td>$${l.total_value.toFixed(2)}</td>
-      <td style="white-space:nowrap">
-        <button type="button" class="btn-sm" onclick="filterByLocation('${esc(l.code)}')">Parts</button>
-        <button type="button" class="btn-sm" onclick="openLabelFor('bin','${esc(l.code)}')">Label</button>
-        <a class="btn btn-sm" target="_blank" href="/api/labels/bin/${encodeURIComponent(l.code)}.pdf?preset=ql62x42&barcode=combo">PDF</a>
-        <button type="button" class="btn-sm" onclick="openLocModal('${esc(l.code)}')">Edit</button>
+      <td>
+        <div class="row-actions">
+          <button type="button" class="btn-sm" onclick="filterByLocation('${esc(l.code)}')">Parts</button>
+          <button type="button" class="btn-sm" onclick="openLabelFor('bin','${esc(l.code)}')">Label</button>
+          <a class="btn btn-sm" target="_blank" href="/api/labels/bin/${encodeURIComponent(l.code)}.pdf?preset=ql62x42&barcode=combo">PDF</a>
+          <button type="button" class="btn-sm" onclick="openLocModal('${esc(l.code)}')">Edit</button>
+        </div>
       </td>
     </tr>`;
   }).join("");

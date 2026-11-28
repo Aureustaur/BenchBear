@@ -11,9 +11,9 @@ import sys
 import urllib.parse
 from typing import Dict, Any
 
-from wiki_config import load_wiki_config, load_overrides
+from wiki_config import load_wiki_config, load_overrides, ensure_workspace_ready
 
-WIKI_DIR = os.path.dirname(os.path.abspath(__file__))
+WIKI_DIR = str(ensure_workspace_ready())
 DOCS_DIR = os.path.join(WIKI_DIR, "docs")
 INV_PATH = os.path.join(WIKI_DIR, "projects_inventory.json")
 
@@ -151,7 +151,7 @@ def main():
     port_api = cfg["port_api"]
 
     if not os.path.exists(INV_PATH):
-        print(f":: [ProjectsWiki] No {INV_PATH} found. Run inspect_projects.py first if needed.")
+        print(f":: [BenchBear] No {INV_PATH} found. Run inspect_projects.py first if needed.")
         return
 
     with open(INV_PATH, "r", encoding="utf-8") as f:
@@ -212,7 +212,7 @@ def main():
                     out.write(content)
                 enriched_count += 1
 
-    print(f":: [ProjectsWiki] Rebuilt {rebuilt_count} pages and enriched {enriched_count} code pages.")
+    print(f":: [BenchBear] Rebuilt {rebuilt_count} pages and enriched {enriched_count} code pages.")
 
 
 if __name__ == "__main__":

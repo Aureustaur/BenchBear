@@ -1,17 +1,69 @@
 #!/usr/bin/env python3
 """
-wiki_config.py - Centralized configuration loader for Projects & Parts Wiki.
+wiki_config.py - Centralized configuration loader for BenchBear.
 
-Supports standalone config (~/.config/projects-parts-wiki/wiki.toml or ./wiki.toml)
-with fallback to Kodiak config (~/.config/kodiak/wiki.toml), environment variables,
-and clean defaults.
+Supports ~/.config/benchbear/wiki.toml or ./wiki.toml with fallback to legacy
+and Kodiak configs (~/.config/projects-parts-wiki/wiki.toml, ~/.config/kodiak/wiki.toml),
+environment variables, and clean defaults.
 """
 import json
 import os
+import shutil
 from pathlib import Path
 from typing import Any, Dict
 
 WIKI_DIR = Path(__file__).resolve().parent
+
+
+def get_workspace_dir() -> Path:
+    """Returns WIKI_DIR when writable, else a per-user writable workspace directory."""
+    env_ws = os.environ.get("BENCHBEAR_WORKSPACE") or os.environ.get("BENCHBEAR_HOME")
+    if env_ws:
+        return Path(env_ws).expanduser()
+    if os.access(WIKI_DIR, os.W_OK):
+        return WIKI_DIR
+    if os.name == "nt":
+        base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local"))
+        return base / "benchbear" / "workspace"
+    return Path("~/.local/share/benchbear/workspace").expanduser()
+
+
+def _copy_if_changed(src: Path, dst: Path) -> None:
+    if not src.is_file():
+        return
+    try:
+        src_bytes = src.read_bytes()
+        if dst.is_file() and dst.read_bytes() == src_bytes:
+            return
+    except Exception:
+        pass
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src, dst)
+
+
+def ensure_workspace_ready() -> Path:
+    """Ensures the writable MkDocs/inventory workspace exists and has static template assets."""
+    ws = get_workspace_dir()
+    docs_dir = ws / "docs"
+    docs_dir.mkdir(parents=True, exist_ok=True)
+    if ws == WIKI_DIR:
+        return ws
+
+    for sub in ("docs/projects", "docs/inventory", "inventory", "projects"):
+        (ws / sub).mkdir(parents=True, exist_ok=True)
+
+    src_docs = WIKI_DIR / "docs"
+    for name in ("index.md", "demo-project.md", "inventory-hub.md", "extra.css", "extra.js", "Bear-built-logo.png"):
+        _copy_if_changed(src_docs / name, docs_dir / name)
+
+    src_mkdocs = WIKI_DIR / "mkdocs.yml"
+    dst_mkdocs = ws / "mkdocs.yml"
+    if not src_mkdocs.is_file():
+        src_mkdocs = WIKI_DIR / "mkdocs.example.yml"
+    if src_mkdocs.is_file() and not dst_mkdocs.is_file():
+        shutil.copy2(src_mkdocs, dst_mkdocs)
+
+    return ws
 
 DEFAULT_CATEGORIES = {
     "Hardware & Electronics": [
@@ -116,6 +168,17 @@ def _default_overrides_path() -> str:
     return str(benchbear_ovr)
 
 
+def _default_data_dir() -> str:
+    """Use portable data beside BenchBear when writable, else a per-user BenchBear data path."""
+    local_data = WIKI_DIR / "data"
+    if os.access(WIKI_DIR, os.W_OK):
+        return str(local_data)
+    if os.name == "nt":
+        base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local"))
+        return str(base / "benchbear" / "data")
+    return str(Path("~/.local/share/benchbear/data").expanduser())
+
+
 def load_wiki_config(config_path: str = None) -> Dict[str, Any]:
     """Loads standalone BenchBear or Kodiak wiki.toml with environment variable overrides."""
     cfg: Dict[str, Any] = {
@@ -127,7 +190,7 @@ def load_wiki_config(config_path: str = None) -> Dict[str, Any]:
         "port_web": 8000,
         "port_api": 8765,
         "port_inventory": 8090,
-        "data_dir": str(WIKI_DIR / "data"),
+        "data_dir": _default_data_dir(),
         "default_currency": "USD",
         "default_label_preset": "2x1",
         "overrides_file": _default_overrides_path(),
@@ -176,7 +239,7 @@ def load_wiki_config(config_path: str = None) -> Dict[str, Any]:
             if "categories" in file_cfg and isinstance(file_cfg["categories"], dict):
                 cfg["categories"] = file_cfg["categories"]
         except Exception as e:
-            print(f":: [ProjectsWiki] Warning: Failed parsing {target}: {e}")
+            print(f":: [BenchBear] Warning: Failed parsing {target}: {e}")
 
     # Environment variable overrides
     if os.environ.get("PROJECTS_DIR"):
@@ -257,5 +320,5 @@ def save_overrides(overrides: Dict[str, Any], cfg: Dict[str, Any] = None) -> boo
             json.dump(overrides, f, indent=2)
         return True
     except Exception as e:
-        print(f":: [ProjectsWiki] Error saving overrides to {path}: {e}")
+        print(f":: [BenchBear] Error saving overrides to {path}: {e}")
         return False

@@ -11,9 +11,10 @@ import os
 import re
 from typing import Dict, List
 
-from wiki_config import load_wiki_config, load_overrides
+from wiki_config import load_wiki_config, load_overrides, ensure_workspace_ready
 
-WIKI_DIR = os.path.dirname(os.path.abspath(__file__))
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+WIKI_DIR = str(ensure_workspace_ready())
 WIKI_DOCS_DIR = os.path.join(WIKI_DIR, "docs")
 os.makedirs(WIKI_DOCS_DIR, exist_ok=True)
 
@@ -278,7 +279,7 @@ def main():
             if os.path.exists(doc_path):
                 continue
 
-            print(f":: [ProjectsWiki] Analyzing new project: {project_name}...")
+            print(f":: [BenchBear] Analyzing new project: {project_name}...")
             code_snippet = ""
             all_files = []
             for root, dirs, files in os.walk(project_path):
@@ -414,7 +415,7 @@ nav:
 
     _write_file_if_changed(os.path.join(WIKI_DIR, "mkdocs.yml"), nav_yaml)
 
-    print(f":: [ProjectsWiki] Generated projects.json ({len(catalog)} projects) and mkdocs.yml successfully.")
+    print(f":: [BenchBear] Generated projects.json ({len(catalog)} projects) and mkdocs.yml successfully.")
 
 
 if __name__ == "__main__":

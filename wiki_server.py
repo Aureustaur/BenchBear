@@ -22,7 +22,7 @@ WIKI_DIR = os.path.dirname(os.path.abspath(__file__))
 if WIKI_DIR not in sys.path:
     sys.path.insert(0, WIKI_DIR)
 
-from wiki_config import load_wiki_config
+from wiki_config import load_wiki_config, ensure_workspace_ready
 
 
 def find_mkdocs_cmd():
@@ -48,9 +48,9 @@ def find_mkdocs_cmd():
         os.path.join(WIKI_DIR, ".venv", "Scripts", "mkdocs.exe"),
         os.path.expanduser("~/.local/share/benchbear/venv/bin/mkdocs"),
         os.path.expanduser("~/.local/share/projects-parts-wiki/venv/bin/mkdocs"),
-        os.path.expanduser("~/.local/share/kodiak/projectswiki-venv/bin/mkdocs"),
+        os.path.expanduser("~/.local/share/kodiak/benchbear-venv/bin/mkdocs"),
         os.path.expandvars(r"%LOCALAPPDATA%\benchbear\venv\Scripts\mkdocs.exe"),
-        os.path.expandvars(r"%LOCALAPPDATA%\kodiak\projectswiki-venv\Scripts\mkdocs.exe"),
+        os.path.expandvars(r"%LOCALAPPDATA%\kodiak\benchbear-venv\Scripts\mkdocs.exe"),
         os.path.expanduser("~/.pyenv/shims/mkdocs"),
     ]
     for c in candidates:
@@ -90,47 +90,48 @@ def run_sync_api(port_api: int):
     """Runs the Sync API HTTP server in a background thread."""
     try:
         from sync_api import ReusableTCPServer, SyncAPIHandler
-        print(f":: [ProjectsWiki] Sync API starting on 127.0.0.1:{port_api}")
+        print(f":: [BenchBear] Sync API starting on 127.0.0.1:{port_api}")
         with ReusableTCPServer(("127.0.0.1", port_api), SyncAPIHandler) as httpd:
             httpd.serve_forever()
     except OSError as e:
-        print(f":: [ProjectsWiki] Sync API bind note: {e}")
+        print(f":: [BenchBear] Sync API bind note: {e}")
     except Exception as e:
-        print(f":: [ProjectsWiki] Sync API error: {e}")
+        print(f":: [BenchBear] Sync API error: {e}")
 
 
 def serve_command(args):
     """Starts MkDocs Material, Sync API, and the Rust Inventory/Barcode Hub concurrently."""
     cfg = load_wiki_config()
+    workspace_dir = str(ensure_workspace_ready())
     port_web = cfg.get("port_web", 8000)
     port_api = cfg.get("port_api", 8765)
     port_inv = cfg.get("port_inventory", 8090)
-    data_dir = cfg.get("data_dir", os.path.join(WIKI_DIR, "data"))
+    data_dir = cfg.get("data_dir", os.path.join(workspace_dir, "data"))
     site_domain = cfg.get("site_domain", "benchbear.localhost")
 
     inv_proc = None
     rust_bin = find_or_build_rust_bin()
     if rust_bin:
-        print(f":: [ProjectsWiki] Starting Inventory & Barcode Hub on http://127.0.0.1:{port_inv}")
+        print(f":: [BenchBear] Starting Inventory & Barcode Hub on http://127.0.0.1:{port_inv}")
         inv_proc = subprocess.Popen(
             [
                 rust_bin,
-                "--wiki-root", WIKI_DIR,
+                "--wiki-root", workspace_dir,
                 "--data-dir", data_dir,
                 "serve",
                 "--host", "127.0.0.1",
                 "--port", str(port_inv),
             ],
-            cwd=WIKI_DIR,
+            cwd=workspace_dir,
         )
     else:
-        print(":: [ProjectsWiki] Note: Rust binary unavailable; inventory hub not started.")
+        print(":: [BenchBear] Note: Rust binary unavailable; inventory hub not started.")
 
     api_thread = threading.Thread(target=run_sync_api, args=(port_api,), daemon=True)
     api_thread.start()
 
     bind_addr = f"127.0.0.1:{port_web}"
-    print(f":: [ProjectsWiki] Serving MkDocs on http://{bind_addr} (Domain: http://{site_domain})")
+    print(f":: [BenchBear] Serving MkDocs on http://{bind_addr} (Domain: http://{site_domain})")
 
     mkdocs_cmd = find_mkdocs_cmd()
     if not mkdocs_cmd:
@@ -148,7 +149,7 @@ def serve_command(args):
     env = os.environ.copy()
     env["NO_MKDOCS_2_WARNING"] = "1"
 
-    proc = subprocess.Popen(cmd, cwd=WIKI_DIR, env=env)
+    proc = subprocess.Popen(cmd, cwd=workspace_dir, env=env)
     try:
         proc.wait()
     except KeyboardInterrupt:
@@ -164,11 +165,12 @@ def serve_command(args):
 def sync_command(args):
     """Exports inventory Markdown/snapshot and regenerates projects.json and mkdocs.yml."""
     cfg = load_wiki_config()
+    workspace_dir = str(ensure_workspace_ready())
     rust_bin = find_or_build_rust_bin()
     if rust_bin:
         subprocess.run(
-            [rust_bin, "--wiki-root", WIKI_DIR, "--data-dir", cfg["data_dir"], "export"],
-            cwd=WIKI_DIR,
+            [rust_bin, "--wiki-root", workspace_dir, "--data-dir", cfg["data_dir"], "export"],
+            cwd=workspace_dir,
             check=False,
         )
     from make_wiki import main as make_main
@@ -217,7 +219,7 @@ def stop_command(args):
     """Terminates running server instances across Windows and Linux."""
     if os.name == "nt":
         subprocess.run(["taskkill", "/F", "/IM", "benchbear.exe", "/T"], stderr=subprocess.DEVNULL)
-        subprocess.run(["taskkill", "/F", "/IM", "kodiak-projectswiki.exe", "/T"], stderr=subprocess.DEVNULL)
+        subprocess.run(["taskkill", "/F", "/IM", "kodiak-benchbear.exe", "/T"], stderr=subprocess.DEVNULL)
         subprocess.run(["taskkill", "/F", "/IM", "parts-wiki.exe", "/T"], stderr=subprocess.DEVNULL)
     else:
         subprocess.run(["pkill", "-f", "mkdocs serve"], stderr=subprocess.DEVNULL)
@@ -228,7 +230,7 @@ def stop_command(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Projects & Parts Wiki Cross-Platform Runner")
+    parser = argparse.ArgumentParser(description="BenchBear Cross-Platform Runner")
     subparsers = parser.add_subparsers(dest="command", help="Command to execute")
 
     sub_serve = subparsers.add_parser("serve", help="Run MkDocs, Sync API, and Rust Inventory Hub")

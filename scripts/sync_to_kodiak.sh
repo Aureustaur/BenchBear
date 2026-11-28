@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Syncs the standalone Rust inventory, locations, suppliers, costs, barcode, and
-# thermal label engine back into Kodiak's ProjectsWiki/ directory.
+# thermal label engine back into Kodiak's BenchBear/ directory.
 set -euo pipefail
 
 SRC_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -13,7 +13,7 @@ fi
 
 TARGET="${1:-}"
 if [[ -z "$TARGET" ]]; then
-    echo "Usage: $0 [--dry-run] /path/to/Kodiak/ProjectsWiki"
+    echo "Usage: $0 [--dry-run] /path/to/Kodiak/BenchBear"
     exit 1
 fi
 
@@ -29,6 +29,8 @@ FILES=(
     "mcp/server.py"
     "mcp/README.md"
     "docs/inventory-hub.md"
+    "docs/extra.css"
+    "docs/extra.js"
 )
 
 DIRS=(

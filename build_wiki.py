@@ -13,9 +13,10 @@ import sys
 import urllib.request
 from typing import List, Optional
 
-from wiki_config import load_wiki_config
+from wiki_config import load_wiki_config, ensure_workspace_ready
 
-WIKI_DIR = os.path.dirname(os.path.abspath(__file__))
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+WIKI_DIR = str(ensure_workspace_ready())
 WIKI_DOCS_DIR = os.path.join(WIKI_DIR, "docs")
 
 VALID_EXTENSIONS = (
@@ -164,11 +165,11 @@ def build_doc_for_project(
 
 def sync_catalog():
     """Runs make_wiki.py to refresh the MkDocs navigation and catalog."""
-    make_wiki_py = os.path.join(WIKI_DIR, "make_wiki.py")
+    make_wiki_py = os.path.join(APP_DIR, "make_wiki.py")
     if os.path.exists(make_wiki_py):
         try:
-            subprocess.run([sys.executable, make_wiki_py], cwd=WIKI_DIR, check=True)
-            print("[OK] Projects Wiki catalog and mkdocs.yml updated.")
+            subprocess.run([sys.executable, make_wiki_py], cwd=APP_DIR, check=True)
+            print("[OK] BenchBear catalog and mkdocs.yml updated.")
         except Exception as e:
             print(f"[!] Warning: failed to refresh catalog via make_wiki.py: {e}")
 
@@ -179,7 +180,7 @@ def main():
     default_model = cfg["ollama_model"]
     default_ollama_url = cfg["ollama_url"]
 
-    parser = argparse.ArgumentParser(description="Projects Wiki AI Documentation Generator")
+    parser = argparse.ArgumentParser(description="BenchBear Documentation Generator")
     parser.add_argument("--project", "-p", help="Target a specific project folder by name")
     parser.add_argument("--projects-dir", "-d", default=default_projects_dir, help="Path to Projects directory")
     parser.add_argument("--model", "-m", default=default_model, help=f"Ollama model (default: {default_model})")
@@ -196,8 +197,8 @@ def main():
         print(f"[!] Projects directory does not exist: {projects_dir}")
         sys.exit(1)
 
-    print(f":: [ProjectsWiki] Active projects root: {projects_dir}")
-    print(f":: [ProjectsWiki] Target model: {args.model}")
+    print(f":: [BenchBear] Active projects root: {projects_dir}")
+    print(f":: [BenchBear] Target model: {args.model}")
 
     success_count = 0
     failure_count = 0

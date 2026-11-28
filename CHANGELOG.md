@@ -2,6 +2,33 @@
 
 All notable changes to BenchBear are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-11-28
+
+### Added
+
+- **Browser Page Source Fallback for Bot-Gated Stores (`src/scrape.rs`, `src/web.rs`, `src/ui_page.html`)**:
+  - Added `parse_product_html()` and `populate_draft_from_html_response()`, plus optional `html` payload support (with an `8 MiB` request body cap) on `POST /api/parts/fetch-url`.
+  - When **Fetch Info** detects a CAPTCHA, `HTTP 202` / AWS WAF challenge, or missing metadata, the Add/Edit Part modal automatically reveals **Paste HTML** (`#pfHtmlPasteBox`) with `Ctrl+U -> Ctrl+A -> Ctrl+C` guidance and parses title, specs, price, pack size, feature bullets, and product/pinout images automatically on paste.
+- **No-Full-Refresh Inventory CRUD (`src/export.rs`, `src/web.rs`, `docs/extra.js`)**:
+  - Split `export::sync_portable()` from `export::sync_all()` so part, location, supplier, and BOM CRUD operations update `data/snapshot.json` and `inventory/*.md` without rewriting `docs/inventory/*.md` or triggering MkDocs LiveReload page flashes; Wiki `/inventory/` views trigger `/api/export` before reloading.
+- **Read-Only Install Workspace Separation (`wiki_config.py`, `wiki_server.py`, `sync_api.py`, `make_wiki.py`, `build_wiki.py`, `inspect_projects.py`, `rebuild_accurate_docs.py`, `wiki.sh`)**:
+  - Added `get_workspace_dir()` and `ensure_workspace_ready()` so packaged installs under read-only system paths write generated Wiki/inventory outputs cleanly to `~/.local/share/benchbear/workspace` (`%LOCALAPPDATA%\benchbear\workspace` on Windows) or `$BENCHBEAR_HOME` / `$BENCHBEAR_WORKSPACE`.
+
+### Changed
+
+- **Ultrawide Layout, Wrapping Action Rows & Dark `<select>` Theme (`src/ui_page.html`, `docs/extra.css`)**:
+  - Widened `.md-grid` and Hub containers for ultrawide monitors, enabled flex wrapping on `.md-tabs__list`, `.bb-inline-actions`, and `.row-actions`, and styled `<select>` controls with `color-scheme: dark`, SVG chevrons, and readable dark dropdown `<option>` backgrounds in WebKitGTK/Linux browsers.
+- **Unit Cost & Scraper Metadata**: Expanded `MAX_HTML_BYTES` to `4 MiB` and added `parses_pasted_browser_html_and_flags_blocked_captcha` unit coverage (`17` Rust tests total).
+
+### Fixed
+
+- **URL Slug False-Positive & Soft-Block Shell Detection (`src/scrape.rs`)**:
+  - Detected `HTTP 202`, `awswaf` / `challenge.js`, `<html class="a-no-js">`, bare storefront titles, and `!html_extracted` even when URL slugs pre-fill `name`, returning `fetched = false, blocked = true` with explicit guidance instead of silently succeeding with empty metadata.
+- **Inline Modal Validation (`src/ui_page.html`)**:
+  - Added `.modal-error` banners inside open `<dialog>` modals, `.field-invalid` highlighting/focus on missing required inputs, `novalidate` handlers, and `Number.isFinite` numeric parsing guards so modal errors are never hidden behind the HTML5 top layer.
+- **Systemd `benchbear.service` & Launcher Quoting (`wiki.sh`, `sync_api.py`)**:
+  - Split `stop_processes()` from `stop_all()` so `wiki.sh daemon` stops child processes without stopping its own systemd service, resolved `WIKI_DIR` via `readlink -f`, fixed `wiki.sh` config export quoting via `shlex.quote` and `sys.argv[1]`, and skipped `/etc/hosts` prompts for `*.localhost` domains.
+
 ## [1.0.0] - 2026-11-27
 
 First stable release.
@@ -37,5 +64,6 @@ First stable release.
 
 - Pre-release snapshot published while the project was being separated from Kodiak.
 
+[1.1.0]: https://github.com/morganlowe/BenchBear/releases/tag/v1.1.0
 [1.0.0]: https://github.com/morganlowe/BenchBear/releases/tag/v1.0.0
 [0.2.0]: https://github.com/morganlowe/BenchBear/commit/96755f1

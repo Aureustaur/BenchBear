@@ -7,7 +7,7 @@ BenchBear pairs a [MkDocs Material](https://squidfunk.github.io/mkdocs-material/
 Everything stays in plain files inside one folder (SQLite DB, JSON snapshot, Markdown tables, and local photos/pinouts), so you can sync your entire workshop between computers using Nextcloud, Syncthing, or any drive.
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-1.0.0-orange)
+![Version](https://img.shields.io/badge/version-1.1.0-orange)
 ![Rust](https://img.shields.io/badge/Rust-2021-informational)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20x64%20%7C%20macOS%20Apple%20Silicon%20%7C%20Arch%20%7C%20Deb%20%7C%20RPM-success)
 
@@ -164,14 +164,14 @@ Optional `zbar` install commands:
 
 ## Installation
 
-Download the package for your operating system from the **[BenchBear Releases Page](https://github.com/morganlowe/BenchBear/releases)**.
+Download the package for your operating system from the **[BenchBear Releases Page](https://github.com/morganlowe/BenchBear/releases)** (see [release-notes/v1.1.0.md](release-notes/v1.1.0.md) for the full release write-up).
 
 ### Windows (x64)
 
-**Asset:** `benchbear-v1.0.0-windows-x86_64.zip`
+**Asset:** `benchbear-v1.1.0-windows-x86_64.zip`
 
 1. Make sure **Python 3.9+** is installed (during Python setup, check **Add python.exe to PATH**). *(Skip Python if you only want the standalone Inventory Hub via `benchbear.exe serve`.)*
-2. Right-click `benchbear-v1.0.0-windows-x86_64.zip` -> **Extract All...** into a folder such as `C:\Tools\BenchBear` (or a synced Nextcloud/OneDrive folder).
+2. Right-click `benchbear-v1.1.0-windows-x86_64.zip` -> **Extract All...** into a folder such as `C:\Tools\BenchBear` (or a synced Nextcloud/OneDrive folder).
 3. Double-click **`benchbear.bat`** (or run `.\benchbear.ps1 start` from PowerShell).
    - If Windows SmartScreen warns about an unrecognized app (the binary is self-signed/unsigned), click **More info** -> **Run anyway**.
    - On first run, BenchBear automatically creates a private Python virtual environment at `%LOCALAPPDATA%\benchbear\venv` and installs `mkdocs-material` and `pyyaml`.
@@ -180,12 +180,12 @@ Download the package for your operating system from the **[BenchBear Releases Pa
 
 ### macOS (Apple Silicon)
 
-**Asset:** `benchbear-v1.0.0-macos-arm64.tar.gz`
+**Asset:** `benchbear-v1.1.0-macos-arm64.tar.gz`
 
 1. Extract the archive and enter the folder:
    ```bash
-   tar -xzf benchbear-v1.0.0-macos-arm64.tar.gz
-   cd benchbear-v1.0.0-macos-arm64
+   tar -xzf benchbear-v1.1.0-macos-arm64.tar.gz
+   cd benchbear-v1.1.0-macos-arm64
    ```
 2. Remove the macOS Gatekeeper quarantine flag on the unsigned binary (one-time step):
    ```bash
@@ -203,11 +203,11 @@ Download the package for your operating system from the **[BenchBear Releases Pa
 
 ### Arch Linux
 
-**Asset:** `benchbear-1.0.0-1-x86_64.pkg.tar.zst`
+**Asset:** `benchbear-1.1.0-1-x86_64.pkg.tar.zst`
 
 1. Install the package with `pacman`:
    ```bash
-   sudo pacman -U benchbear-1.0.0-1-x86_64.pkg.tar.zst
+   sudo pacman -U benchbear-1.1.0-1-x86_64.pkg.tar.zst
    ```
    *(Optional)* Install `zbar` for 1D barcode photo decoding: `sudo pacman -S zbar`
 2. What gets installed:
@@ -224,11 +224,11 @@ Download the package for your operating system from the **[BenchBear Releases Pa
 
 ### Debian / Ubuntu / Linux Mint / Pop!_OS
 
-**Asset:** `benchbear_1.0.0_amd64.deb`
+**Asset:** `benchbear_1.1.0_amd64.deb`
 
 1. Install the `.deb` package:
    ```bash
-   sudo apt install ./benchbear_1.0.0_amd64.deb
+   sudo apt install ./benchbear_1.1.0_amd64.deb
    ```
    *(Optional)* Install `zbar` and `python3-venv`: `sudo apt install zbar-tools python3-venv`
 2. Start BenchBear (creates your writable workspace under `~/.local/share/benchbear/workspace`):
@@ -240,15 +240,15 @@ Download the package for your operating system from the **[BenchBear Releases Pa
 
 ### Fedora / RHEL / openSUSE
 
-**Asset:** `benchbear-1.0.0-1.x86_64.rpm`
+**Asset:** `benchbear-1.1.0-1.x86_64.rpm`
 
 1. Install the RPM package:
    ```bash
    # Fedora / RHEL:
-   sudo dnf install ./benchbear-1.0.0-1.x86_64.rpm
+   sudo dnf install ./benchbear-1.1.0-1.x86_64.rpm
 
    # openSUSE:
-   sudo zypper install ./benchbear-1.0.0-1.x86_64.rpm
+   sudo zypper install ./benchbear-1.1.0-1.x86_64.rpm
    ```
    *(Optional)* Install `zbar`: `sudo dnf install zbar`
 2. Start BenchBear:
@@ -260,13 +260,13 @@ Download the package for your operating system from the **[BenchBear Releases Pa
 
 ### Portable Linux (x86_64)
 
-**Asset:** `benchbear-v1.0.0-linux-x86_64.tar.gz`
+**Asset:** `benchbear-v1.1.0-linux-x86_64.tar.gz`
 
 Ideal if you do not want system-wide installation or want the binary, wiki scripts, and `data/` folder inside a synced Nextcloud/Syncthing directory:
 
 ```bash
-tar -xzf benchbear-v1.0.0-linux-x86_64.tar.gz
-cd benchbear-v1.0.0-linux-x86_64
+tar -xzf benchbear-v1.1.0-linux-x86_64.tar.gz
+cd benchbear-v1.1.0-linux-x86_64
 ./wiki.sh start
 ```
 
@@ -286,7 +286,7 @@ shasum -a 256 -c SHA256SUMS.txt 2>/dev/null | grep OK
 
 ```powershell
 # Windows PowerShell
-Get-FileHash .\benchbear-v1.0.0-windows-x86_64.zip -Algorithm SHA256
+Get-FileHash .\benchbear-v1.1.0-windows-x86_64.zip -Algorithm SHA256
 # Compare output Hash with the matching line in SHA256SUMS.txt
 ```
 
@@ -335,13 +335,14 @@ When `./wiki.sh sync` or `./wiki.sh start` runs:
 2. In the **Explorer** home page (`http://benchbear.localhost:8000`), press `/` to jump to the search bar, filter by category pills, switch between Grid and List layouts, sort by Created/Modified/Name, open **Quick Peek** for instant summaries, or click **Surprise Me** to revisit old forgotten builds.
 3. Click **`+ Add Part`**, **`+ Add Location`**, **`+ Add Supplier`**, **`Quick Scan`**, **`Updates`**, or **`Open Inventory Studio`** right from the Explorer toolbar.
 
-### 2. Adding Parts via Product URL, Pack Pricing, Photos, and Pinouts
+### 2. Adding Parts via Product URL, Browser HTML Fallback, Pack Pricing, Photos, and Pinouts
 
 1. Click **`+ Add Part`** in the Inventory Hub (or Explorer toolbar).
 2. Paste a product link (Amazon, Adafruit, SparkFun, LCSC, DigiKey, etc.) into **Import from Product URL** and click **`Fetch Info`**.
 3. BenchBear fetches and normalizes the listing:
    - Shortens cluttered URLs (e.g., `amazon.com/.../dp/B0CKXJLP4B` tracking params -> clean canonical `/dp/...` URL + Supplier SKU).
    - Populates **Part Name**, **Value / Spec**, **Category**, **Supplier**, multi-bullet **Description**, and **Product Gallery Candidates**.
+   - **Browser Page-Source Fallback (for bot-gated stores):** If a store returns a CAPTCHA shell, `HTTP 202` WAF challenge, or empty metadata, BenchBear flags the block and opens the **Paste HTML** box automatically. Open the product URL in your own browser, press `Ctrl+U` -> `Ctrl+A` -> `Ctrl+C`, and paste into the box to extract title, specs, price, pack size, and images locally.
 4. **Pick Photo & Pinout Diagram:**
    - Gallery thumbnails with labels like `pinout` or `wiring` are highlighted automatically.
    - Click any thumbnail to **zoom in full-size** and read tiny pin labels.
@@ -441,7 +442,7 @@ Use the persistent **Scanner Bar** at the top of the Inventory Hub:
 
 ### 8. Checking for Updates
 
-- **From the UI:** Click **`Updates`** in the Explorer toolbar or **`Updates (v1.0.0)`** in the Inventory Hub header to check GitHub Releases for newer versions (`GET /api/updates/check`).
+- **From the UI:** Click **`Updates`** in the Explorer toolbar or **`Updates (v1.1.0)`** in the Inventory Hub header to check GitHub Releases for newer versions (`GET /api/updates/check`).
 - **From CLI / Scripts:**
   ```bash
   benchbear check-update        # or ./wiki.sh check-update
@@ -586,7 +587,7 @@ Base URL: `http://127.0.0.1:8090` (JSON responses unless noted; CORS enabled for
 | GET | `/api/health` | Service status, DB path, record counts, `zbar_available` flag |
 | GET | `/api/updates/check` | Check GitHub Releases for newer version metadata |
 | GET / POST | `/api/parts` | List/search parts (`?q=&category=&location=&supplier=&low_stock=1&sort=...`) or create/upsert |
-| POST | `/api/parts/fetch-url` | Scrape product title, specs, descriptions, price, and candidate images from `{"url": "..."}` |
+| POST | `/api/parts/fetch-url` | Scrape product URL (`{"url": "..."}`) or parse pasted browser Page Source (`{"url": "...", "html": "..."}`, 8 MiB limit) |
 | GET / PUT / DELETE | `/api/parts/{sku}` | Fetch detail (with supplier quotes & 50 movements), update, or delete part |
 | POST | `/api/parts/{sku}/image` | Upload or persist part photo / pinout diagram locally to `data/images/` |
 | GET | `/api/images/{filename}` | Serve locally stored part photos and pinout diagrams |
@@ -647,12 +648,12 @@ BenchBear originated as Kodiak's `ProjectsWiki` and remains 100% compatible with
 
 ![Kodiak project summary rendered inside BenchBear](docs/screenshots/kodiak-summary.png)
 
-To backport BenchBear features into a Kodiak checkout:
+To backport BenchBear features into a Kodiak checkout (`Kodiak/BenchBear/`):
 
 ```bash
-./scripts/sync_to_kodiak.sh --dry-run /path/to/Kodiak/ProjectsWiki   # preview changes
-./scripts/sync_to_kodiak.sh /path/to/Kodiak/ProjectsWiki
-cd /path/to/Kodiak/ProjectsWiki && cargo build --release && ./wiki.sh sync
+./scripts/sync_to_kodiak.sh --dry-run /path/to/Kodiak/BenchBear   # preview changes
+./scripts/sync_to_kodiak.sh /path/to/Kodiak/BenchBear
+cd /path/to/Kodiak/BenchBear && cargo build --release && ./wiki.sh sync
 ```
 
 See [MIGRATION.md](MIGRATION.md) for details.
@@ -729,6 +730,7 @@ Contributions are welcome. Please keep emojis out of source code, scripts, and d
 | Phomemo Bluetooth port not found | Linux: bind RFCOMM (`sudo rfcomm bind 0 <MAC> 1` -> `/dev/rfcomm0`). macOS: pair in System Settings -> `/dev/cu.*`. Windows: pair in Bluetooth settings -> check Outgoing COM port (`COM3`, `COM4`, etc.). |
 | Camera Scan button does nothing | Browsers restrict cameras to secure contexts: open `http://benchbear.localhost:8000` (not a LAN IP). |
 | Images decode QR but not Code 128 | Install `zbar` (`zbar-tools` on Ubuntu/Debian, `zbar` on Arch/Fedora/macOS) and confirm `"zbar_available": true` on `/api/health`. |
+| Store URL fetch returns bot check / empty metadata | Open the product URL in your browser, press `Ctrl+U` -> `Ctrl+A` -> `Ctrl+C`, and paste into the **Paste HTML** box that opens in the modal. |
 | Manual edits to `inventory/*.md` are overwritten | After initial import, `data/inventory.db` is the source of truth. Edit parts via UI/API/MCP, or run `benchbear migrate-md` for new SKUs. |
 
 ---
