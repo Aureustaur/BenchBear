@@ -16,6 +16,7 @@ import subprocess
 import sys
 import threading
 import time
+from typing import Optional
 
 WIKI_DIR = os.path.dirname(os.path.abspath(__file__))
 if WIKI_DIR not in sys.path:
@@ -43,9 +44,12 @@ def find_mkdocs_cmd():
         pass
 
     candidates = [
+        os.path.join(WIKI_DIR, ".venv", "bin", "mkdocs"),
+        os.path.join(WIKI_DIR, ".venv", "Scripts", "mkdocs.exe"),
         os.path.expanduser("~/.local/share/benchbear/venv/bin/mkdocs"),
         os.path.expanduser("~/.local/share/projects-parts-wiki/venv/bin/mkdocs"),
         os.path.expanduser("~/.local/share/kodiak/projectswiki-venv/bin/mkdocs"),
+        os.path.expandvars(r"%LOCALAPPDATA%\benchbear\venv\Scripts\mkdocs.exe"),
         os.path.expandvars(r"%LOCALAPPDATA%\kodiak\projectswiki-venv\Scripts\mkdocs.exe"),
         os.path.expanduser("~/.pyenv/shims/mkdocs"),
     ]
@@ -56,12 +60,19 @@ def find_mkdocs_cmd():
     return None
 
 
-def find_or_build_rust_bin() -> str | None:
+def find_or_build_rust_bin() -> Optional[str]:
     for base_name in ("benchbear", "parts-wiki"):
         exe_name = f"{base_name}.exe" if os.name == "nt" else base_name
-        release_bin = os.path.join(WIKI_DIR, "target", "release", exe_name)
-        if os.path.isfile(release_bin) and os.access(release_bin, os.X_OK):
-            return release_bin
+        for cand in (
+            os.path.join(WIKI_DIR, "target", "release", exe_name),
+            os.path.join(WIKI_DIR, exe_name),
+            os.path.join(WIKI_DIR, "bin", exe_name),
+        ):
+            if os.path.isfile(cand) and os.access(cand, os.X_OK):
+                return cand
+    which_bin = shutil.which("benchbear")
+    if which_bin:
+        return which_bin
 
     cargo = shutil.which("cargo")
     cargo_toml = os.path.join(WIKI_DIR, "Cargo.toml")
@@ -95,7 +106,7 @@ def serve_command(args):
     port_api = cfg.get("port_api", 8765)
     port_inv = cfg.get("port_inventory", 8090)
     data_dir = cfg.get("data_dir", os.path.join(WIKI_DIR, "data"))
-    site_domain = cfg.get("site_domain", "wiki.local")
+    site_domain = cfg.get("site_domain", "benchbear.localhost")
 
     inv_proc = None
     rust_bin = find_or_build_rust_bin()
@@ -205,6 +216,7 @@ def rebuild_command(args):
 def stop_command(args):
     """Terminates running server instances across Windows and Linux."""
     if os.name == "nt":
+        subprocess.run(["taskkill", "/F", "/IM", "benchbear.exe", "/T"], stderr=subprocess.DEVNULL)
         subprocess.run(["taskkill", "/F", "/IM", "kodiak-projectswiki.exe", "/T"], stderr=subprocess.DEVNULL)
         subprocess.run(["taskkill", "/F", "/IM", "parts-wiki.exe", "/T"], stderr=subprocess.DEVNULL)
     else:

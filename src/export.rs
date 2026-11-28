@@ -75,6 +75,23 @@ pub fn export_markdown(db: &Database, cfg: &AppConfig) -> Result<()> {
                 link
             ));
         }
+        let detailed_items: Vec<&Part> = items
+            .iter()
+            .filter(|p| !p.description.trim().is_empty() || !p.notes.trim().is_empty())
+            .collect();
+        if !detailed_items.is_empty() {
+            md.push_str("\n## Part Details & Descriptions\n\n");
+            for p in detailed_items {
+                md.push_str(&format!("### {} — {}\n\n", p.sku, p.name));
+                if !p.description.trim().is_empty() {
+                    md.push_str(p.description.trim());
+                    md.push_str("\n\n");
+                }
+                if !p.notes.trim().is_empty() {
+                    md.push_str(&format!("**Notes:** {}\n\n", p.notes.trim()));
+                }
+            }
+        }
         let fname = format!("{}.md", cat);
         for dir in &targets {
             write_if_changed(&dir.join(&fname), &md)?;

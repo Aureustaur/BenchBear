@@ -10,58 +10,160 @@ pub enum LabelPreset {
     In225x125,
     Ql62x29,
     Ql62x42,
+    Phomemo40x30,
+    Phomemo50x30,
+    Phomemo40x20,
+    Phomemo30x20,
+    Phomemo50x80,
+    CustomMm10(u16, u16),
 }
 
 impl LabelPreset {
+    pub fn custom_mm(w_mm: f64, h_mm: f64) -> Self {
+        let w10 = (w_mm * 10.0).round().clamp(150.0, 1500.0) as u16;
+        let h10 = (h_mm * 10.0).round().clamp(150.0, 1500.0) as u16;
+        Self::CustomMm10(w10, h10)
+    }
+
+    pub fn from_dimensions(
+        preset: Option<&str>,
+        w_mm: Option<f64>,
+        h_mm: Option<f64>,
+        w_in: Option<f64>,
+        h_in: Option<f64>,
+    ) -> Self {
+        if let (Some(w), Some(h)) = (w_mm, h_mm) {
+            if w > 0.0 && h > 0.0 {
+                return Self::custom_mm(w, h);
+            }
+        }
+        if let (Some(wi), Some(hi)) = (w_in, h_in) {
+            if wi > 0.0 && hi > 0.0 {
+                return Self::custom_mm(wi * 25.4, hi * 25.4);
+            }
+        }
+        Self::from_str(preset.unwrap_or("2x1"))
+    }
+
     pub fn from_str(s: &str) -> Self {
-        match s.trim().to_ascii_lowercase().as_str() {
+        let norm = s.trim().to_ascii_lowercase();
+        if let Some(rest) = norm.strip_prefix("custom_in:") {
+            if let Some((w_s, h_s)) = rest.split_once('x') {
+                if let (Ok(wi), Ok(hi)) = (w_s.trim().parse::<f64>(), h_s.trim().parse::<f64>()) {
+                    if wi > 0.0 && hi > 0.0 {
+                        return Self::custom_mm(wi * 25.4, hi * 25.4);
+                    }
+                }
+            }
+        }
+        if let Some(rest) = norm.strip_prefix("custom:") {
+            if let Some((w_s, h_s)) = rest.split_once('x') {
+                if let (Ok(w), Ok(h)) = (w_s.trim().parse::<f64>(), h_s.trim().parse::<f64>()) {
+                    if w > 0.0 && h > 0.0 {
+                        return Self::custom_mm(w, h);
+                    }
+                }
+            }
+        }
+        match norm.as_str() {
             "2.25x1.25" | "225x125" => Self::In225x125,
             "ql62x29" | "62x29" | "dk1209" => Self::Ql62x29,
             "ql62x42" | "62x42" => Self::Ql62x42,
+            "m110_40x30" | "40x30" | "phomemo_40x30" => Self::Phomemo40x30,
+            "m110_50x30" | "50x30" | "phomemo_50x30" => Self::Phomemo50x30,
+            "m110_40x20" | "40x20" | "phomemo_40x20" => Self::Phomemo40x20,
+            "m110_30x20" | "30x20" | "phomemo_30x20" => Self::Phomemo30x20,
+            "m110_50x80" | "50x80" | "phomemo_50x80" => Self::Phomemo50x80,
             _ => Self::In2x1,
         }
     }
 
     pub fn info(&self) -> LabelPresetInfo {
-        let (id, name, w_mm, h_mm, desc) = match self {
+        let (id, name, w_mm, h_mm, desc): (String, String, f64, f64, String) = match self {
             Self::In2x1 => (
-                "2x1",
-                "2\" x 1\" Thermal Roll",
+                "2x1".into(),
+                "2\" x 1\" Thermal Roll".into(),
                 50.8,
                 25.4,
-                "Standard 2x1 inch thermal part & drawer label",
+                "Standard 2x1 inch thermal part & drawer label".into(),
             ),
             Self::In225x125 => (
-                "2.25x1.25",
-                "2.25\" x 1.25\" Thermal Roll",
+                "2.25x1.25".into(),
+                "2.25\" x 1.25\" Thermal Roll".into(),
                 57.15,
                 31.75,
-                "Medium thermal label with room for QR + Code 128 + specs",
+                "Medium thermal label with room for QR + Code 128 + specs".into(),
             ),
             Self::Ql62x29 => (
-                "ql62x29",
-                "Brother QL 62mm x 29mm",
+                "ql62x29".into(),
+                "Brother QL 62mm x 29mm".into(),
                 62.0,
                 29.0,
-                "Brother QL DK-1209 die-cut address/part label",
+                "Brother QL DK-1209 die-cut address/part label".into(),
             ),
             Self::Ql62x42 => (
-                "ql62x42",
-                "Brother QL 62mm x 42mm Bin",
+                "ql62x42".into(),
+                "Brother QL 62mm x 42mm Bin".into(),
                 62.0,
                 42.0,
-                "Large bin label with contents list, QR, and Code 128",
+                "Large bin label with contents list, QR, and Code 128".into(),
             ),
+            Self::Phomemo40x30 => (
+                "m110_40x30".into(),
+                "Phomemo M110 40x30mm (1.57\"x1.18\")".into(),
+                40.0,
+                30.0,
+                "Default Phomemo M110 / M120 / M220 starter roll".into(),
+            ),
+            Self::Phomemo50x30 => (
+                "m110_50x30".into(),
+                "Phomemo M110 50x30mm (1.97\"x1.18\")".into(),
+                50.0,
+                30.0,
+                "Wide ~2-inch Phomemo M110 / M200 barcode label".into(),
+            ),
+            Self::Phomemo40x20 => (
+                "m110_40x20".into(),
+                "Phomemo M110 40x20mm (1.57\"x0.79\")".into(),
+                40.0,
+                20.0,
+                "Compact Phomemo M110 organizer & drawer label".into(),
+            ),
+            Self::Phomemo30x20 => (
+                "m110_30x20".into(),
+                "Phomemo M110 30x20mm (1.18\"x0.79\")".into(),
+                30.0,
+                20.0,
+                "Small Phomemo M110 label for SMD bags & micro drawers".into(),
+            ),
+            Self::Phomemo50x80 => (
+                "m110_50x80".into(),
+                "Phomemo M110/M200 50x80mm (1.97\"x3.15\")".into(),
+                50.0,
+                80.0,
+                "Large Phomemo bin & storage box label".into(),
+            ),
+            Self::CustomMm10(w10, h10) => {
+                let w = (*w10 as f64) / 10.0;
+                let h = (*h10 as f64) / 10.0;
+                (
+                    format!("custom:{:.1}x{:.1}", w, h),
+                    format!("Custom {:.1}mm x {:.1}mm ({:.2}\" x {:.2}\")", w, h, w / 25.4, h / 25.4),
+                    w,
+                    h,
+                    "Custom thermal label size".into(),
+                )
+            }
         };
         let mm_to_pt = 72.0 / 25.4;
         LabelPresetInfo {
-            id: id.to_string(),
-            name: name.to_string(),
-            width_mm: w_mm,
-            height_mm: h_mm,
+            id,
+            name,
+            width_mm: round2(w_mm),
+            height_mm: round2(h_mm),
             width_pt: round2(w_mm * mm_to_pt),
             height_pt: round2(h_mm * mm_to_pt),
-            description: desc.to_string(),
+            description: desc,
         }
     }
 
@@ -71,6 +173,11 @@ impl LabelPreset {
             Self::In225x125.info(),
             Self::Ql62x29.info(),
             Self::Ql62x42.info(),
+            Self::Phomemo40x30.info(),
+            Self::Phomemo50x30.info(),
+            Self::Phomemo40x20.info(),
+            Self::Phomemo30x20.info(),
+            Self::Phomemo50x80.info(),
         ]
     }
 }
@@ -131,7 +238,7 @@ pub fn build_part_label(
     let info = preset.info();
     let w = info.width_pt;
     let h = info.height_pt;
-    let margin = 5.0;
+    let margin = if h < 65.0 || w < 100.0 { 3.5 } else { 5.0 };
     let mut rects = Vec::new();
     let mut texts = Vec::new();
 
@@ -190,7 +297,7 @@ pub fn build_part_label(
 
     match style {
         BarcodeStyle::Qr => {
-            let qr_side = (h - body_top + 4.0).min(w * 0.40).max(28.0);
+            let qr_side = (h - body_top + 4.0).min(w * 0.40).max(18.0);
             let qr_x = w - margin - qr_side;
             let qr_y = margin + 14.0;
             let qr = encode_qr(&qr_payload)?;
@@ -279,7 +386,7 @@ pub fn build_part_label(
             });
         }
         BarcodeStyle::Combo => {
-            let qr_side = ((h - (margin + 14.0) - margin) * 0.62).clamp(24.0, 44.0);
+            let qr_side = ((h - (margin + 14.0) - margin) * 0.62).clamp(18.0, 44.0);
             let qr_x = w - margin - qr_side;
             let qr_y = margin + 13.5;
             let qr = encode_qr(&qr_payload)?;
@@ -353,7 +460,7 @@ pub fn build_bin_label(
     let info = preset.info();
     let w = info.width_pt;
     let h = info.height_pt;
-    let margin = 5.0;
+    let margin = if h < 65.0 || w < 100.0 { 3.5 } else { 5.0 };
     let mut rects = Vec::new();
     let mut texts = Vec::new();
 
@@ -444,7 +551,7 @@ pub fn build_bin_label(
             });
         }
         BarcodeStyle::Qr => {
-            let qr_side = (h - content_top + 4.0).min(w * 0.42).max(28.0);
+            let qr_side = (h - content_top + 4.0).min(w * 0.42).max(18.0);
             let qr_x = w - margin - qr_side;
             let qr_y = margin + 15.5;
             let qr = encode_qr(&qr_payload)?;
@@ -476,7 +583,7 @@ pub fn build_bin_label(
             }
         }
         BarcodeStyle::Combo => {
-            let qr_side = ((h - (margin + 15.0) - margin) * 0.56).clamp(26.0, 48.0);
+            let qr_side = ((h - (margin + 15.0) - margin) * 0.56).clamp(18.0, 48.0);
             let qr_x = w - margin - qr_side;
             let qr_y = margin + 15.5;
             let qr = encode_qr(&qr_payload)?;

@@ -4,7 +4,7 @@
 site_name = "BenchBear"
 projects_dir = "~/Projects"
 data_dir = "./data"
-site_domain = "wiki.local"
+site_domain = "benchbear.localhost"
 
 ollama_url = "http://127.0.0.1:11434"
 ollama_model = "qwen2.5-coder:7b"

@@ -15,22 +15,27 @@ use crate::barcodes::labels::{
     LabelPreset,
 };
 use crate::barcodes::pdf::render_labels_pdf;
+use crate::barcodes::phomemo;
 use crate::config::AppConfig;
 use crate::db::Database;
 use crate::export;
 use crate::models::*;
+use crate::scrape;
 use crate::ui;
+use crate::update;
 
 #[derive(Clone)]
 pub struct AppState {
     pub db: Arc<Database>,
     pub cfg: AppConfig,
+    pub update_cache: Arc<tokio::sync::Mutex<Option<(std::time::Instant, update::UpdateCheckResult)>>>,
 }
 
 pub async fn run_server(host: String, port: u16, cfg: AppConfig, db: Arc<Database>) -> Result<()> {
     let state = AppState {
         db,
         cfg: cfg.clone(),
+        update_cache: Arc::new(tokio::sync::Mutex::new(None)),
     };
 
     let cors = CorsLayer::new()
@@ -40,14 +45,20 @@ pub async fn run_server(host: String, port: u16, cfg: AppConfig, db: Arc<Databas
 
     let app = Router::new()
         .route("/", get(index_handler))
+        .route("/assets/logo.png", get(logo_handler))
+        .route("/api/images/:filename", get(serve_image_handler))
+        .route("/api/proxy-image", get(proxy_image_handler))
         .route("/api/health", get(health_handler))
+        .route("/api/updates/check", get(check_updates_handler))
         .route("/api/parts", get(list_parts_handler).post(create_part_handler))
+        .route("/api/parts/fetch-url", post(fetch_url_handler))
         .route(
             "/api/parts/:sku",
             get(get_part_handler)
                 .put(update_part_handler)
                 .delete(delete_part_handler),
         )
+        .route("/api/parts/:sku/image", post(upload_part_image_handler))
         .route("/api/parts/:sku/adjust", post(adjust_stock_handler))
         .route("/api/parts/:sku/move", post(move_part_handler))
         .route("/api/parts/:sku/suppliers", post(add_part_supplier_handler))
@@ -81,6 +92,8 @@ pub async fn run_server(host: String, port: u16, cfg: AppConfig, db: Arc<Databas
         .route("/api/labels/part/:file", get(part_label_handler))
         .route("/api/labels/bin/:file", get(bin_label_handler))
         .route("/api/labels/batch.pdf", post(batch_labels_pdf_handler))
+        .route("/api/printers/phomemo/devices", get(phomemo_devices_handler))
+        .route("/api/printers/phomemo/print", post(phomemo_print_handler))
         .route("/api/barcodes/decode", post(decode_barcode_handler))
         .route("/api/barcodes/resolve", get(resolve_barcode_handler))
         .route("/api/export", post(export_handler))
@@ -104,6 +117,20 @@ async fn index_handler(State(st): State<AppState>) -> Html<String> {
     Html(ui::render_app_html(&st.cfg))
 }
 
+async fn logo_handler() -> Response {
+    const LOGO_PNG: &[u8] = include_bytes!("../docs/Bear-built-logo.png");
+    let mut resp = LOGO_PNG.into_response();
+    resp.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("image/png"),
+    );
+    resp.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("public, max-age=86400"),
+    );
+    resp
+}
+
 async fn health_handler(State(st): State<AppState>) -> ApiResult<Json<serde_json::Value>> {
     let (parts, locations, suppliers, boms) = st
         .db
@@ -111,6 +138,7 @@ async fn health_handler(State(st): State<AppState>) -> ApiResult<Json<serde_json
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     Ok(Json(serde_json::json!({
         "status": "ok",
+        "version": update::CURRENT_VERSION,
         "db_path": st.cfg.db_path,
         "data_dir": st.cfg.data_dir,
         "wiki_url": format!("http://127.0.0.1:{}", st.cfg.port_web),
@@ -131,6 +159,7 @@ struct PartsQuery {
     location: Option<String>,
     supplier: Option<String>,
     low_stock: Option<String>,
+    sort: Option<String>,
 }
 
 async fn list_parts_handler(
@@ -143,12 +172,13 @@ async fn list_parts_handler(
     );
     let parts = st
         .db
-        .list_parts(
+        .list_parts_sorted(
             q.q.as_deref(),
             q.category.as_deref(),
             q.location.as_deref(),
             q.supplier.as_deref(),
             low,
+            q.sort.as_deref(),
         )
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     Ok(Json(parts))
@@ -158,10 +188,24 @@ async fn create_part_handler(
     State(st): State<AppState>,
     Json(req): Json<UpsertPart>,
 ) -> ApiResult<Json<Part>> {
-    let part = st
+    let mut part = st
         .db
         .upsert_part(&req)
         .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
+    if !req.image_url.trim().is_empty() {
+        if let Ok(fname) = scrape::download_and_save_image(req.image_url.trim(), &part.sku, "part", &st.cfg.data_dir).await {
+            if let Ok(updated) = st.db.set_part_image(&part.sku, "part", &fname) {
+                part = updated;
+            }
+        }
+    }
+    if !req.pinout_image_url.trim().is_empty() {
+        if let Ok(fname) = scrape::download_and_save_image(req.pinout_image_url.trim(), &part.sku, "pinout", &st.cfg.data_dir).await {
+            if let Ok(updated) = st.db.set_part_image(&part.sku, "pinout", &fname) {
+                part = updated;
+            }
+        }
+    }
     let _ = export::sync_all(&st.db, &st.cfg);
     Ok(Json(part))
 }
@@ -186,10 +230,24 @@ async fn update_part_handler(
     if req.sku.trim().is_empty() {
         req.sku = sku;
     }
-    let part = st
+    let mut part = st
         .db
         .upsert_part(&req)
         .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
+    if !req.image_url.trim().is_empty() {
+        if let Ok(fname) = scrape::download_and_save_image(req.image_url.trim(), &part.sku, "part", &st.cfg.data_dir).await {
+            if let Ok(updated) = st.db.set_part_image(&part.sku, "part", &fname) {
+                part = updated;
+            }
+        }
+    }
+    if !req.pinout_image_url.trim().is_empty() {
+        if let Ok(fname) = scrape::download_and_save_image(req.pinout_image_url.trim(), &part.sku, "pinout", &st.cfg.data_dir).await {
+            if let Ok(updated) = st.db.set_part_image(&part.sku, "pinout", &fname) {
+                part = updated;
+            }
+        }
+    }
     let _ = export::sync_all(&st.db, &st.cfg);
     Ok(Json(part))
 }
@@ -441,6 +499,13 @@ async fn label_presets_handler() -> Json<Vec<LabelPresetInfo>> {
 struct LabelQuery {
     barcode: Option<String>,
     preset: Option<String>,
+    w_mm: Option<f64>,
+    h_mm: Option<f64>,
+    w_in: Option<f64>,
+    h_in: Option<f64>,
+    density: Option<u8>,
+    media: Option<String>,
+    copies: Option<usize>,
     print: Option<String>,
 }
 
@@ -456,12 +521,18 @@ async fn part_label_handler(
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
         .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("SKU not found: {}", sku)))?;
 
-    let preset = LabelPreset::from_str(q.preset.as_deref().unwrap_or(&st.cfg.default_label_preset));
+    let preset = LabelPreset::from_dimensions(
+        q.preset.as_deref().or(Some(&st.cfg.default_label_preset)),
+        q.w_mm,
+        q.h_mm,
+        q.w_in,
+        q.h_in,
+    );
     let style = BarcodeStyle::from_str(q.barcode.as_deref().unwrap_or("combo"));
     let spec = build_part_label(&part, preset, style)
         .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
 
-    respond_label(&spec, &ext, q.print.as_deref() == Some("1"))
+    respond_label(&spec, &ext, &q)
 }
 
 async fn bin_label_handler(
@@ -480,12 +551,18 @@ async fn bin_label_handler(
         .list_parts(None, None, Some(&loc.location.code), None, false)
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
-    let preset = LabelPreset::from_str(q.preset.as_deref().unwrap_or("ql62x42"));
+    let preset = LabelPreset::from_dimensions(
+        q.preset.as_deref().or(Some("ql62x42")),
+        q.w_mm,
+        q.h_mm,
+        q.w_in,
+        q.h_in,
+    );
     let style = BarcodeStyle::from_str(q.barcode.as_deref().unwrap_or("combo"));
     let spec = build_bin_label(&loc, &parts, preset, style)
         .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
 
-    respond_label(&spec, &ext, q.print.as_deref() == Some("1"))
+    respond_label(&spec, &ext, &q)
 }
 
 #[derive(Deserialize)]
@@ -506,6 +583,10 @@ struct BatchLabelReq {
     preset: String,
     #[serde(default = "default_barcode")]
     barcode: String,
+    w_mm: Option<f64>,
+    h_mm: Option<f64>,
+    w_in: Option<f64>,
+    h_in: Option<f64>,
     items: Vec<BatchLabelItem>,
 }
 
@@ -521,7 +602,7 @@ async fn batch_labels_pdf_handler(
     State(st): State<AppState>,
     Json(req): Json<BatchLabelReq>,
 ) -> ApiResult<Response> {
-    let preset = LabelPreset::from_str(&req.preset);
+    let preset = LabelPreset::from_dimensions(Some(&req.preset), req.w_mm, req.h_mm, req.w_in, req.h_in);
     let style = BarcodeStyle::from_str(&req.barcode);
     let mut specs = Vec::new();
 
@@ -580,6 +661,10 @@ async fn batch_labels_pdf_handler(
 fn split_label_file(file: &str) -> (String, String) {
     if let Some(id) = file.strip_suffix(".pdf") {
         (id.to_string(), "pdf".to_string())
+    } else if let Some(id) = file.strip_suffix(".png") {
+        (id.to_string(), "png".to_string())
+    } else if let Some(id) = file.strip_suffix(".phomemo") {
+        (id.to_string(), "phomemo".to_string())
     } else if let Some(id) = file.strip_suffix(".svg") {
         (id.to_string(), "svg".to_string())
     } else if let Some(id) = file.strip_suffix(".html") {
@@ -592,7 +677,7 @@ fn split_label_file(file: &str) -> (String, String) {
 fn respond_label(
     spec: &crate::barcodes::labels::LabelSpec,
     ext: &str,
-    auto_print: bool,
+    q: &LabelQuery,
 ) -> ApiResult<Response> {
     if ext == "pdf" {
         let pdf = render_labels_pdf(std::slice::from_ref(spec))
@@ -604,7 +689,32 @@ fn respond_label(
         );
         return Ok(resp);
     }
-    if ext == "html" || auto_print {
+    if ext == "png" {
+        let png = phomemo::render_label_png(spec, phomemo::PHOMEMO_DPI)
+            .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        let mut resp = png.into_response();
+        resp.headers_mut().insert(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("image/png"),
+        );
+        return Ok(resp);
+    }
+    if ext == "phomemo" {
+        let luma = phomemo::rasterize_label_spec_to_luma(spec, phomemo::PHOMEMO_DPI);
+        let pkt = phomemo::encode_m110_packet(
+            &luma,
+            q.density.unwrap_or(10),
+            q.media.as_deref().unwrap_or("gap"),
+            q.copies.unwrap_or(1),
+        );
+        let mut resp = pkt.into_response();
+        resp.headers_mut().insert(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("application/octet-stream"),
+        );
+        return Ok(resp);
+    }
+    if ext == "html" || q.print.as_deref() == Some("1") {
         return Ok(Html(render_printable_html(spec)).into_response());
     }
     let svg = render_label_svg(spec);
@@ -614,6 +724,127 @@ fn respond_label(
         HeaderValue::from_static("image/svg+xml; charset=utf-8"),
     );
     Ok(resp)
+}
+
+async fn phomemo_devices_handler() -> Json<serde_json::Value> {
+    let devices = phomemo::list_thermal_devices();
+    Json(serde_json::json!({
+        "devices": devices,
+        "hints": {
+            "linux_usb": "Linux exposes USB printers as /dev/usb/lp0 (add user to 'lp' group for passwordless access).",
+            "linux_bt": "Bind paired M110/M120/M200 via: sudo rfcomm bind 0 <BT_MAC> 1 (creates /dev/rfcomm0).",
+            "macos": "Paired/USB printers appear under /dev/cu.* (e.g. /dev/cu.PhomemoM110 or /dev/cu.usbmodem*).",
+            "windows": "Paired Bluetooth SPP or USB serial ports appear as COM3, COM4, etc."
+        }
+    }))
+}
+
+#[derive(Deserialize)]
+struct PhomemoPrintReq {
+    device_path: String,
+    #[serde(default = "default_kind_part")]
+    kind: String,
+    id: String,
+    #[serde(default = "default_phomemo_preset")]
+    preset: String,
+    w_mm: Option<f64>,
+    h_mm: Option<f64>,
+    w_in: Option<f64>,
+    h_in: Option<f64>,
+    #[serde(default = "default_barcode")]
+    barcode: String,
+    #[serde(default = "default_density")]
+    density: u8,
+    #[serde(default = "default_media")]
+    media_type: String,
+    #[serde(default = "default_one")]
+    copies: usize,
+    #[serde(default)]
+    image_base64: String,
+}
+
+fn default_kind_part() -> String {
+    "part".to_string()
+}
+
+fn default_phomemo_preset() -> String {
+    "m110_40x30".to_string()
+}
+
+fn default_density() -> u8 {
+    10
+}
+
+fn default_media() -> String {
+    "gap".to_string()
+}
+
+async fn phomemo_print_handler(
+    State(st): State<AppState>,
+    Json(req): Json<PhomemoPrintReq>,
+) -> ApiResult<Json<serde_json::Value>> {
+    phomemo::validate_thermal_device_path(&req.device_path)
+        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
+
+    let luma = if !req.image_base64.trim().is_empty() {
+        let b64 = req
+            .image_base64
+            .split_once(',')
+            .map(|(_, r)| r)
+            .unwrap_or(&req.image_base64);
+        let raw_bytes = base64::engine::general_purpose::STANDARD
+            .decode(b64.trim())
+            .map_err(|e| err_resp(StatusCode::BAD_REQUEST, format!("Invalid base64 image: {}", e)))?;
+        phomemo::decode_image_bytes_to_luma(&raw_bytes)
+            .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?
+    } else {
+        let preset = LabelPreset::from_dimensions(Some(&req.preset), req.w_mm, req.h_mm, req.w_in, req.h_in);
+        let style = BarcodeStyle::from_str(&req.barcode);
+        let spec = if req.kind.eq_ignore_ascii_case("bin") || req.kind.eq_ignore_ascii_case("location") {
+            let loc = st
+                .db
+                .get_location(&req.id)
+                .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+                .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("Location not found: {}", req.id)))?;
+            let parts = st
+                .db
+                .list_parts(None, None, Some(&loc.location.code), None, false)
+                .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+            build_bin_label(&loc, &parts, preset, style)
+                .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?
+        } else {
+            let part = st
+                .db
+                .get_part(&req.id)
+                .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+                .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("SKU not found: {}", req.id)))?;
+            build_part_label(&part, preset, style)
+                .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?
+        };
+        phomemo::rasterize_label_spec_to_luma(&spec, phomemo::PHOMEMO_DPI)
+    };
+
+    let width_dots = luma.width().min(phomemo::M110_MAX_WIDTH_DOTS);
+    let height_dots = if luma.width() > phomemo::M110_MAX_WIDTH_DOTS {
+        ((luma.height() as f64) * (phomemo::M110_MAX_WIDTH_DOTS as f64) / (luma.width() as f64))
+            .round()
+            .max(1.0) as u32
+    } else {
+        luma.height()
+    };
+
+    let packet = phomemo::encode_m110_packet(&luma, req.density, &req.media_type, req.copies);
+    let bytes_sent = phomemo::write_packet_to_device(&req.device_path, &packet)
+        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
+
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "device_path": req.device_path,
+        "bytes_sent": bytes_sent,
+        "width_dots": width_dots,
+        "height_dots": height_dots,
+        "copies": req.copies.clamp(1, 50)
+    })))
 }
 
 #[derive(Deserialize)]
@@ -695,4 +926,172 @@ async fn export_handler(State(st): State<AppState>) -> ApiResult<Json<serde_json
     export::sync_all(&st.db, &st.cfg)
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     Ok(Json(serde_json::json!({ "ok": true })))
+}
+
+#[derive(Deserialize)]
+struct FetchUrlReq {
+    url: String,
+}
+
+async fn fetch_url_handler(
+    State(st): State<AppState>,
+    Json(req): Json<FetchUrlReq>,
+) -> ApiResult<Json<ProductUrlDraft>> {
+    let draft = scrape::fetch_product_url(&req.url, &st.db)
+        .await
+        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
+    Ok(Json(draft))
+}
+
+async fn serve_image_handler(
+    State(st): State<AppState>,
+    AxumPath(filename): AxumPath<String>,
+) -> ApiResult<Response> {
+    if filename.is_empty()
+        || filename.contains("..")
+        || filename.contains('/')
+        || filename.contains('\\')
+    {
+        return Err(err_resp(StatusCode::BAD_REQUEST, "Invalid image filename"));
+    }
+    let path = st.cfg.data_dir.join("images").join(&filename);
+    let bytes = std::fs::read(&path)
+        .map_err(|_| err_resp(StatusCode::NOT_FOUND, "Image not found"))?;
+    let lower = filename.to_ascii_lowercase();
+    let ct = if lower.ends_with(".png") {
+        "image/png"
+    } else if lower.ends_with(".webp") {
+        "image/webp"
+    } else if lower.ends_with(".gif") {
+        "image/gif"
+    } else {
+        "image/jpeg"
+    };
+    let mut resp = bytes.into_response();
+    resp.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static(ct));
+    resp.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("public, max-age=3600"),
+    );
+    Ok(resp)
+}
+
+#[derive(Deserialize)]
+struct ProxyImageQuery {
+    url: String,
+}
+
+async fn proxy_image_handler(Query(q): Query<ProxyImageQuery>) -> ApiResult<Response> {
+    let (bytes, ct) = scrape::fetch_proxy_image_bytes(&q.url)
+        .await
+        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
+    let mut resp = bytes.into_response();
+    resp.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static(ct));
+    resp.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("public, max-age=1800"),
+    );
+    Ok(resp)
+}
+
+#[derive(Deserialize)]
+struct UploadImageJsonReq {
+    #[serde(default = "default_img_kind")]
+    kind: String,
+    #[serde(default)]
+    url: String,
+}
+
+fn default_img_kind() -> String {
+    "part".to_string()
+}
+
+async fn upload_part_image_handler(
+    State(st): State<AppState>,
+    AxumPath(sku): AxumPath<String>,
+    headers: axum::http::HeaderMap,
+    request: axum::extract::Request,
+) -> ApiResult<Json<Part>> {
+    let ct = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+
+    let (kind, filename) = if ct.starts_with("multipart/form-data") {
+        let mut mp = Multipart::from_request(request, &st)
+            .await
+            .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
+        let mut kind = "part".to_string();
+        let mut img_bytes = None;
+        while let Some(field) = mp
+            .next_field()
+            .await
+            .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?
+        {
+            let fname = field.name().unwrap_or("").to_string();
+            if fname == "kind" {
+                kind = field.text().await.unwrap_or_else(|_| "part".to_string());
+            } else {
+                let data = field
+                    .bytes()
+                    .await
+                    .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
+                if !data.is_empty() {
+                    img_bytes = Some(data.to_vec());
+                }
+            }
+        }
+        let bytes = img_bytes
+            .ok_or_else(|| err_resp(StatusCode::BAD_REQUEST, "No image file provided"))?;
+        let saved = scrape::save_uploaded_image(&bytes, &sku, &kind, &st.cfg.data_dir)
+            .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
+        (kind, saved)
+    } else {
+        let body = axum::body::to_bytes(request.into_body(), 1024 * 1024)
+            .await
+            .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
+        let req: UploadImageJsonReq = serde_json::from_slice(&body)
+            .map_err(|e| err_resp(StatusCode::BAD_REQUEST, format!("Invalid JSON: {}", e)))?;
+        if req.url.trim().is_empty() {
+            return Err(err_resp(StatusCode::BAD_REQUEST, "url is required"));
+        }
+        let saved = scrape::download_and_save_image(req.url.trim(), &sku, &req.kind, &st.cfg.data_dir)
+            .await
+            .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
+        (req.kind, saved)
+    };
+
+    let part = st
+        .db
+        .set_part_image(&sku, &kind, &filename)
+        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
+    let _ = export::sync_all(&st.db, &st.cfg);
+    Ok(Json(part))
+}
+
+#[derive(Deserialize)]
+struct UpdateCheckQuery {
+    force: Option<String>,
+}
+
+async fn check_updates_handler(
+    State(st): State<AppState>,
+    Query(q): Query<UpdateCheckQuery>,
+) -> Json<update::UpdateCheckResult> {
+    let force = matches!(q.force.as_deref(), Some("1") | Some("true") | Some("yes"));
+    if !force {
+        let guard = st.update_cache.lock().await;
+        if let Some((ts, cached)) = guard.as_ref() {
+            if cached.error.is_none() && ts.elapsed() < std::time::Duration::from_secs(600) {
+                return Json(cached.clone());
+            }
+        }
+    }
+
+    let result = update::check_github_updates(&st.cfg.wiki_root).await;
+    if result.error.is_none() {
+        let mut guard = st.update_cache.lock().await;
+        *guard = Some((std::time::Instant::now(), result.clone()));
+    }
+    Json(result)
 }

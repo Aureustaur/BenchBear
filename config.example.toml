@@ -11,8 +11,8 @@ projects_dir = "~/Projects"
 # Keeping this inside your synced wiki folder lets Nextcloud/Syncthing/Drive sync everything together.
 data_dir = "./data"
 
-# Domain name for browser access (default: "wiki.local")
-site_domain = "wiki.local"
+# Domain name for browser access (default: "benchbear.localhost")
+site_domain = "benchbear.localhost"
 
 # Local Ollama configuration for doc synthesis & AI tuning
 ollama_url = "http://127.0.0.1:11434"

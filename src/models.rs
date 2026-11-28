@@ -110,7 +110,13 @@ pub struct Part {
     pub datasheet_url: String,
     pub barcode_value: String,
     pub projects_tags: String,
+    #[serde(default)]
+    pub description: String,
     pub notes: String,
+    #[serde(default)]
+    pub image_path: String,
+    #[serde(default)]
+    pub pinout_image_path: String,
     pub created_at: String,
     pub updated_at: String,
     pub extended_value: f64,
@@ -151,7 +157,17 @@ pub struct UpsertPart {
     #[serde(default)]
     pub projects_tags: String,
     #[serde(default)]
+    pub description: String,
+    #[serde(default)]
     pub notes: String,
+    #[serde(default)]
+    pub image_path: String,
+    #[serde(default)]
+    pub pinout_image_path: String,
+    #[serde(default)]
+    pub image_url: String,
+    #[serde(default)]
+    pub pinout_image_url: String,
 }
 
 fn default_min_qty() -> i64 {
@@ -424,4 +440,36 @@ pub struct Snapshot {
     pub parts: Vec<Part>,
     pub part_suppliers: Vec<PartSupplier>,
     pub boms: Vec<SnapshotBom>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CandidateImage {
+    pub url: String,
+    pub label: String,
+    pub likely_pinout: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProductUrlDraft {
+    pub url: String,
+    pub fetched: bool,
+    pub blocked: bool,
+    pub warning: String,
+    pub suggested_sku: String,
+    pub category: String,
+    pub name: String,
+    pub spec: String,
+    #[serde(default)]
+    pub description: String,
+    pub package: String,
+    pub unit_cost: f64,
+    pub pack_qty: i64,
+    pub total_price: f64,
+    pub currency: String,
+    pub supplier_name: String,
+    pub supplier_sku: String,
+    pub mpn: String,
+    pub datasheet_url: String,
+    #[serde(default)]
+    pub images: Vec<CandidateImage>,
 }

@@ -98,7 +98,10 @@ impl Database {
                 datasheet_url TEXT NOT NULL DEFAULT '',
                 barcode_value TEXT NOT NULL UNIQUE,
                 projects_tags TEXT NOT NULL DEFAULT '-',
+                description TEXT NOT NULL DEFAULT '',
                 notes TEXT NOT NULL DEFAULT '',
+                image_path TEXT NOT NULL DEFAULT '',
+                pinout_image_path TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
@@ -156,6 +159,7 @@ impl Database {
             CREATE INDEX IF NOT EXISTS idx_movements_part ON stock_movements(part_id, created_at DESC);
             "#,
         )?;
+        migrate_parts_image_columns(&conn)?;
         Ok(())
     }
 
@@ -435,10 +439,35 @@ impl Database {
         supplier: Option<&str>,
         low_stock_only: bool,
     ) -> Result<Vec<Part>> {
+        self.list_parts_sorted(query, category, location, supplier, low_stock_only, None)
+    }
+
+    pub fn list_parts_sorted(
+        &self,
+        query: Option<&str>,
+        category: Option<&str>,
+        location: Option<&str>,
+        supplier: Option<&str>,
+        low_stock_only: bool,
+        sort: Option<&str>,
+    ) -> Result<Vec<Part>> {
+        let order_clause = match sort.unwrap_or("").trim().to_ascii_lowercase().as_str() {
+            "created_desc" => "p.created_at DESC, p.id DESC",
+            "created_asc" => "p.created_at ASC, p.id ASC",
+            "updated_desc" => "p.updated_at DESC, p.id DESC",
+            "updated_asc" => "p.updated_at ASC, p.id ASC",
+            "name_asc" => "LOWER(p.name) ASC, p.sku ASC",
+            "sku_asc" => "p.sku ASC",
+            "qty_asc" => "p.qty ASC, p.sku ASC",
+            "qty_desc" => "p.qty DESC, p.sku ASC",
+            "value_desc" => "(p.qty * p.unit_cost) DESC, p.sku ASC",
+            _ => "p.category ASC, p.sku ASC",
+        };
         let conn = self.conn.lock().unwrap();
-        let mut stmt = conn.prepare(&format!("{PART_SELECT_SQL} ORDER BY p.category ASC, p.sku ASC"))?;
+        let mut stmt = conn.prepare(&format!("{PART_SELECT_SQL} ORDER BY {order_clause}"))?;
         let rows = stmt.query_map([], map_part)?;
         let q = query.unwrap_or("").trim().to_lowercase();
+        let q_tokens: Vec<&str> = q.split_whitespace().collect();
         let cat = category.unwrap_or("").trim().to_lowercase();
         let loc = location.unwrap_or("").trim().to_lowercase();
         let loc_norm = normalize_location_code(location.unwrap_or("")).to_lowercase();
@@ -466,9 +495,9 @@ impl Database {
                     continue;
                 }
             }
-            if !q.is_empty() {
+            if !q_tokens.is_empty() {
                 let haystack = format!(
-                    "{} {} {} {} {} {} {} {} {} {}",
+                    "{} {} {} {} {} {} {} {} {} {} {} {}",
                     p.sku,
                     p.category,
                     p.name,
@@ -478,10 +507,12 @@ impl Database {
                     p.primary_supplier_name.as_deref().unwrap_or(""),
                     p.mpn,
                     p.supplier_sku,
-                    p.projects_tags
+                    p.projects_tags,
+                    p.description,
+                    p.notes
                 )
                 .to_lowercase();
-                if !haystack.contains(&q) {
+                if !q_tokens.iter().all(|tok| haystack.contains(tok)) {
                     continue;
                 }
             }
@@ -586,8 +617,11 @@ impl Database {
                         qty = ?5, min_qty = ?6, unit_cost = ?7, currency = ?8,
                         location_id = ?9, primary_supplier_id = ?10,
                         mpn = ?11, supplier_sku = ?12, product_url = ?13, datasheet_url = ?14,
-                        barcode_value = ?15, projects_tags = ?16, notes = ?17, updated_at = ?18
-                     WHERE id = ?19",
+                        barcode_value = ?15, projects_tags = ?16, description = ?17, notes = ?18,
+                        image_path = CASE WHEN ?19 = '__CLEAR__' THEN '' WHEN ?19 <> '' THEN ?19 ELSE image_path END,
+                        pinout_image_path = CASE WHEN ?20 = '__CLEAR__' THEN '' WHEN ?20 <> '' THEN ?20 ELSE pinout_image_path END,
+                        updated_at = ?21
+                     WHERE id = ?22",
                     params![
                         category,
                         name,
@@ -605,7 +639,10 @@ impl Database {
                         req.datasheet_url.trim(),
                         barcode,
                         projects_tags,
+                        req.description.trim(),
                         req.notes.trim(),
+                        req.image_path.trim(),
+                        req.pinout_image_path.trim(),
                         now,
                         eid
                     ],
@@ -625,12 +662,15 @@ impl Database {
                 }
                 (eid, false, eqty)
             } else {
+                let init_img = if req.image_path.trim() == "__CLEAR__" { "" } else { req.image_path.trim() };
+                let init_pin = if req.pinout_image_path.trim() == "__CLEAR__" { "" } else { req.pinout_image_path.trim() };
                 conn.execute(
                     "INSERT INTO parts (
                         sku, category, name, spec, package, qty, min_qty, unit_cost, currency,
                         location_id, primary_supplier_id, mpn, supplier_sku, product_url,
-                        datasheet_url, barcode_value, projects_tags, notes, created_at, updated_at
-                    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?19)",
+                        datasheet_url, barcode_value, projects_tags, description, notes, image_path, pinout_image_path,
+                        created_at, updated_at
+                    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?22)",
                     params![
                         sku,
                         category,
@@ -649,7 +689,10 @@ impl Database {
                         req.datasheet_url.trim(),
                         barcode,
                         projects_tags,
+                        req.description.trim(),
                         req.notes.trim(),
+                        init_img,
+                        init_pin,
                         now
                     ],
                 )?;
@@ -689,6 +732,25 @@ impl Database {
         self.append_audit("upsert_part", serde_json::json!({"sku": sku, "qty": req.qty, "is_new": is_new}));
         self.get_part(&sku)?
             .ok_or_else(|| anyhow!("Part not found after upsert"))
+    }
+
+    pub fn set_part_image(&self, sku: &str, kind: &str, filename: &str) -> Result<Part> {
+        let now = now_iso();
+        let col = if kind.eq_ignore_ascii_case("pinout") {
+            "pinout_image_path"
+        } else {
+            "image_path"
+        };
+        {
+            let conn = self.conn.lock().unwrap();
+            let sql = format!("UPDATE parts SET {} = ?1, updated_at = ?2 WHERE UPPER(sku) = UPPER(?3)", col);
+            let affected = conn.execute(&sql, params![filename.trim(), now, sku.trim()])?;
+            if affected == 0 {
+                return Err(anyhow!("SKU not found: {}", sku));
+            }
+        }
+        self.append_audit("set_part_image", serde_json::json!({"sku": sku, "kind": kind, "file": filename}));
+        self.get_part(sku)?.ok_or_else(|| anyhow!("SKU not found: {}", sku))
     }
 
     pub fn delete_part(&self, sku: &str) -> Result<bool> {
@@ -914,6 +976,47 @@ impl Database {
             .query_map([], map_part_supplier)?
             .collect::<std::result::Result<Vec<_>, _>>()?;
         Ok(rows)
+    }
+
+    pub fn next_sku_for_category(&self, category: &str) -> Result<String> {
+        let cat = normalize_category(category);
+        let prefix = match cat.as_str() {
+            "microcontrollers" => "MCU".to_string(),
+            "passives" => "PAS".to_string(),
+            "connectors" => "CON".to_string(),
+            "sensors-modules" => "SEN".to_string(),
+            "hardware" => "HDW".to_string(),
+            other => {
+                let letters: String = other
+                    .chars()
+                    .filter(|c| c.is_ascii_alphanumeric())
+                    .take(3)
+                    .collect::<String>()
+                    .to_uppercase();
+                if letters.is_empty() {
+                    "PRT".to_string()
+                } else {
+                    letters
+                }
+            }
+        };
+        let like_pat = format!("{}-%", prefix);
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn.prepare("SELECT sku FROM parts WHERE UPPER(sku) LIKE ?1")?;
+        let rows = stmt.query_map(params![like_pat], |r| r.get::<_, String>(0))?;
+        let mut max_num = 0i64;
+        for row in rows {
+            if let Ok(sku) = row {
+                if let Some((_, num_part)) = sku.split_once('-') {
+                    if let Ok(n) = num_part.trim().parse::<i64>() {
+                        if n > max_num {
+                            max_num = n;
+                        }
+                    }
+                }
+            }
+        }
+        Ok(format!("{}-{:03}", prefix, max_num + 1))
     }
 
     pub fn list_boms(&self) -> Result<Vec<BomReport>> {
@@ -1485,7 +1588,12 @@ impl Database {
                         datasheet_url: String::new(),
                         barcode_value: String::new(),
                         projects_tags: if projects.is_empty() { "-".to_string() } else { projects },
+                        description: String::new(),
                         notes: String::new(),
+                        image_path: String::new(),
+                        pinout_image_path: String::new(),
+                        image_url: String::new(),
+                        pinout_image_url: String::new(),
                     };
                     self.upsert_part(&req)?;
                     imported_parts += 1;
@@ -1646,7 +1754,12 @@ impl Database {
                 datasheet_url: p.datasheet_url.clone(),
                 barcode_value: p.barcode_value.clone(),
                 projects_tags: p.projects_tags.clone(),
+                description: p.description.clone(),
                 notes: p.notes.clone(),
+                image_path: p.image_path.clone(),
+                pinout_image_path: p.pinout_image_path.clone(),
+                image_url: String::new(),
+                pinout_image_url: String::new(),
             })?;
             parts += 1;
         }
@@ -1668,12 +1781,31 @@ const PART_SELECT_SQL: &str = "
     SELECT p.id, p.sku, p.category, p.name, p.spec, p.package, p.qty, p.min_qty,
            p.unit_cost, p.currency, p.location_id, l.code, l.name,
            p.primary_supplier_id, s.name, p.mpn, p.supplier_sku, p.product_url,
-           p.datasheet_url, p.barcode_value, p.projects_tags, p.notes,
+           p.datasheet_url, p.barcode_value, p.projects_tags, p.description, p.notes,
+           p.image_path, p.pinout_image_path,
            p.created_at, p.updated_at
     FROM parts p
     LEFT JOIN locations l ON l.id = p.location_id
     LEFT JOIN suppliers s ON s.id = p.primary_supplier_id
 ";
+
+fn migrate_parts_image_columns(conn: &Connection) -> Result<()> {
+    let mut stmt = conn.prepare("PRAGMA table_info(parts)")?;
+    let cols: Vec<String> = stmt
+        .query_map([], |r| r.get::<_, String>(1))?
+        .filter_map(|r| r.ok())
+        .collect();
+    if !cols.iter().any(|c| c == "description") {
+        conn.execute("ALTER TABLE parts ADD COLUMN description TEXT NOT NULL DEFAULT ''", [])?;
+    }
+    if !cols.iter().any(|c| c == "image_path") {
+        conn.execute("ALTER TABLE parts ADD COLUMN image_path TEXT NOT NULL DEFAULT ''", [])?;
+    }
+    if !cols.iter().any(|c| c == "pinout_image_path") {
+        conn.execute("ALTER TABLE parts ADD COLUMN pinout_image_path TEXT NOT NULL DEFAULT ''", [])?;
+    }
+    Ok(())
+}
 
 fn configure_connection(conn: &Connection) -> Result<()> {
     // Cloud-sync safety: DELETE journal mode eliminates lingering -wal/-shm sidecars.
@@ -1844,9 +1976,12 @@ fn map_part(r: &rusqlite::Row<'_>) -> rusqlite::Result<Part> {
         datasheet_url: r.get(18)?,
         barcode_value: r.get(19)?,
         projects_tags: r.get(20)?,
-        notes: r.get(21)?,
-        created_at: r.get(22)?,
-        updated_at: r.get(23)?,
+        description: r.get(21)?,
+        notes: r.get(22)?,
+        image_path: r.get(23)?,
+        pinout_image_path: r.get(24)?,
+        created_at: r.get(25)?,
+        updated_at: r.get(26)?,
         extended_value: round2(qty as f64 * unit_cost),
         low_stock: qty <= min_qty,
     })

@@ -46,7 +46,9 @@ Everything is stored in plain files inside the project folder (a SQLite database
 - Navigation is regenerated automatically, including an **Inventory & Parts** tab.
 
 ### Inventory
-- **Parts** with SKU, category, name, value/spec, package, quantity, minimum stock, unit cost, currency, MPN, supplier SKU, product and datasheet URLs, project tags, and notes.
+- **Parts** with SKU, category, name, value/spec, scraped/searchable description, package, quantity, minimum stock, unit cost, currency, MPN, supplier SKU, product and datasheet URLs, local **Part Photo** & **Pinout / Wiring Diagram**, project tags, and notes.
+- **URL Product Scraper**: Paste links from Amazon, Adafruit, SparkFun, LCSC, DigiKey, etc. to auto-extract title, specs, bullet descriptions, shortened canonical URLs, pack-divided pricing (with a **Packs / Final Qty / Final Cost** calculator), and product gallery candidates with **Possible Pinout** hints and full-size zoom.
+- **Clickable Part Detail Modal**: Click any SKU or part name in the Inventory Hub or Wiki tables to inspect full descriptions, photos, zoomable pinout diagrams, specs, links, and stock history.
 - **Locations / bins** with code, display name, area, rack, drawer, description, and a scannable `BIN:` barcode. Every bin shows its SKU count, unit count, and total value.
 - **Suppliers** with website, order URL, currency, lead time, and shipping notes. Seeded with DigiKey, Mouser, LCSC, Amazon, AliExpress, McMaster-Carr, Adafruit, and SparkFun; add your own.
 - **Multiple supplier quotes per part** (supplier SKU, MPN, unit cost, MOQ, URL, preferred flag).
@@ -64,8 +66,9 @@ Everything is stored in plain files inside the project folder (a SQLite database
 
 ### Barcodes and labels
 - Pure-Rust **Code 128** (ISO/IEC 15417) and **QR Code** generation. No external label software required.
-- Output as **1:1-scale SVG**, **vector PDF**, or a print-ready HTML page.
-- Four thermal presets: 2"×1", 2.25"×1.25", Brother QL 62×29 mm, and Brother QL 62×42 mm.
+- Output as **1:1-scale SVG**, **vector PDF**, **203-DPI PNG**, raw `.phomemo` ESC/POS payload, or a print-ready HTML page.
+- Presets for 2"x1", 2.25"x1.25", Brother QL (62x29 mm, 62x42 mm), and **Phomemo M110 / M120 / M200 / M220** (40x30, 50x30, 40x20, 30x20, 50x80 mm) — plus arbitrary **Custom Sizes** in `mm` or `inches`.
+- **Direct driverless Phomemo printing** over USB/Bluetooth (`GS v 0` ESC/POS rasterizer) on Linux (`/dev/usb/lp0`, `/dev/rfcomm0`), macOS (`/dev/cu.*`), and Windows (`COM*`).
 - Part labels, bin labels (with a contents list), and **batch PDFs** (whole BOM or a selection of bins in one file).
 
 ### Scanning
@@ -103,11 +106,11 @@ flowchart LR
 
 | Service | Default address | What it does |
 |---|---|---|
-| MkDocs Material | `http://127.0.0.1:8000` (or `http://wiki.local`) | The project wiki and generated inventory pages |
-| Sync API | `http://127.0.0.1:8765` | Catalog refresh, AI "Smart Tune" edits, project file serving |
-| `benchbear` | `http://127.0.0.1:8090` | Inventory Hub UI, REST API, labels, barcode decoding |
+| MkDocs Material | `http://benchbear.localhost:8000` (or `http://127.0.0.1:8000`) | The project wiki and generated inventory pages |
+| Sync API | `http://benchbear.localhost:8765` | Catalog refresh, AI "Smart Tune" edits, project file serving |
+| `benchbear` | `http://benchbear.localhost:8090` | Inventory Hub UI, REST API, labels, barcode decoding |
 
-`./wiki.sh start` launches all three.
+`./wiki.sh start` (or `benchbear.bat` on Windows) launches all three. Using `.localhost` works out of the box on Linux, macOS, and Windows with no `hosts` file edits and enables browser camera access (`getUserMedia`) over plain HTTP.
 
 ---
 
@@ -115,19 +118,29 @@ flowchart LR
 
 | Requirement | Needed for | Notes |
 |---|---|---|
-| Linux (tested on Arch) | Everything | macOS should work; Windows is untested |
-| Rust 1.75+ and Cargo | Building `benchbear` | Not needed if you use the prebuilt binary |
-| SQLite 3 shared library (`libsqlite3`) | `benchbear` | Installed on nearly every distro |
-| Python 3.10+ | Wiki scripts | |
-| `mkdocs-material` | The wiki | `wiki.sh` creates a venv and installs it automatically if missing |
+| Linux, macOS (Apple Silicon / Intel), or Windows 10/11 | Everything | Prebuilt release archives ship static binaries for all 4 targets |
+| Rust 1.75+ and Cargo | Building `benchbear` from source | Not needed if you use a prebuilt release archive |
+| Python 3.9+ | Wiki scripts (`wiki_server.py`, `mkdocs-material`) | Needed for the MkDocs project wiki; the Rust Inventory Hub runs standalone without Python |
+| `mkdocs-material` | The wiki | `wiki.sh` (Linux/macOS) and `benchbear.bat` (Windows) create a local venv automatically if missing |
 | `zbar` (`zbarimg`) | *Optional.* Decoding 1D barcodes from images | Without it, QR codes still decode via the built-in Rust decoder |
-| Ollama | *Optional.* AI page generation and Smart Tune | |
+| Ollama | *Optional.* AI page generation and Smart Tune | Not required for standalone BenchBear or inventory management |
 
-Install the optional bits on Arch: `sudo pacman -S zbar`. On Debian/Ubuntu: `sudo apt install zbar-tools libsqlite3-0`.
+Install optional `zbar` on Linux: `sudo apt install zbar-tools` or `sudo pacman -S zbar`. On macOS: `brew install zbar`.
 
 ---
 
 ## Installation
+
+### Prebuilt release bundles (Linux, macOS & Windows)
+
+Download the matching archive from the [Releases page](https://github.com/morganlowe/BenchBear/releases):
+- **Linux (x86_64):** `benchbear-v1.0.0-linux-x86_64.tar.gz` -> extract and run `./wiki.sh start`
+- **macOS (Apple Silicon):** `benchbear-v1.0.0-macos-arm64.tar.gz` -> extract and run `./wiki.sh start`
+- **macOS (Intel):** `benchbear-v1.0.0-macos-x86_64.tar.gz` -> extract and run `./wiki.sh start`
+- **Windows (x86_64):** `benchbear-v1.0.0-windows-x86_64.zip` -> extract and double-click `benchbear.bat` (or run `.\benchbear.ps1 start`)
+
+> [!NOTE]
+> On macOS, if Gatekeeper warns about an unsigned downloaded binary, run `xattr -d com.apple.quarantine ./benchbear` once inside the extracted folder.
 
 ### From source
 
@@ -135,18 +148,6 @@ Install the optional bits on Arch: `sudo pacman -S zbar`. On Debian/Ubuntu: `sud
 git clone https://github.com/morganlowe/BenchBear.git
 cd BenchBear
 cargo build --release
-cp mkdocs.example.yml mkdocs.yml
-```
-
-### Prebuilt binary (Linux x86_64)
-
-Download `benchbear-1.0.0-linux-x86_64.tar.gz` from the [Releases page](https://github.com/morganlowe/BenchBear/releases), then:
-
-```bash
-git clone https://github.com/morganlowe/BenchBear.git
-cd BenchBear
-mkdir -p target/release
-tar -xzf ~/Downloads/benchbear-1.0.0-linux-x86_64.tar.gz --strip-components=1 -C target/release benchbear-1.0.0-linux-x86_64/benchbear
 cp mkdocs.example.yml mkdocs.yml
 ```
 
@@ -163,14 +164,16 @@ Create `~/.config/benchbear/wiki.toml` (see [Configuration](#configuration)) and
 
 ```bash
 cd BenchBear && ./wiki.sh start
+# Or on Windows:
+benchbear.bat
 ```
 
 Then open:
 
-- **Wiki:** http://127.0.0.1:8000 (click **Parts & Barcodes** in the toolbar, or the **Inventory & Parts** tab)
-- **Inventory Hub directly:** http://127.0.0.1:8090
+- **Wiki:** http://benchbear.localhost:8000 (click **Parts & Barcodes** in the toolbar, or the **Inventory & Parts** tab)
+- **Inventory Hub directly:** http://benchbear.localhost:8090
 
-Stop everything with `./wiki.sh stop`.
+Stop everything with `./wiki.sh stop` (or `benchbear.bat stop` on Windows).
 
 To run only the Inventory Hub in the foreground:
 
@@ -343,7 +346,7 @@ Copy [`config.example.toml`](config.example.toml) to get started:
 site_name = "BenchBear"
 projects_dir = "~/Projects"
 data_dir = "./data"
-site_domain = "wiki.local"
+site_domain = "bench.bear"
 
 ollama_url = "http://127.0.0.1:11434"
 ollama_model = "qwen2.5-coder:7b"
@@ -381,9 +384,9 @@ Environment variables override the config file; command-line flags override both
 | `WIKI_LABEL_PRESET` | `default_label_preset` |
 | `OLLAMA_URL` / `OLLAMA_MODEL` | Ollama settings |
 
-### Optional: `http://wiki.local`
+### `benchbear.localhost` & Custom Domains
 
-`./wiki.sh setup` offers to add `127.0.0.1 wiki.local` to `/etc/hosts` and to allow unprivileged binding to port 80, so the wiki is reachable at `http://wiki.local`. Both steps ask before using `sudo` and can be skipped.
+By default BenchBear uses `http://benchbear.localhost:8000`, which works automatically across Linux, macOS, and Windows with no `hosts` file changes. If you want a custom hostname on port 80 (such as `http://bench.bear`), run `./wiki.sh setup` with `site_domain` configured in `~/.config/benchbear/wiki.toml`.
 
 ---
 
@@ -404,6 +407,8 @@ Environment variables override the config file; command-line flags override both
 | `./wiki.sh build [--project NAME \| --all]` | Generate project pages with Ollama |
 | `./wiki.sh build-rust` | `cargo build --release` |
 | `./wiki.sh labels <label options>` | Run `benchbear label` |
+| `./wiki.sh check-update` | Check GitHub Releases for a newer version of BenchBear |
+| `./wiki.sh update` | Pull updates from GitHub (clean tree), rebuild, and restart |
 
 `wiki.sh start` also links `~/.local/bin/wiki` to the script, so afterwards you can just type `wiki start`.
 

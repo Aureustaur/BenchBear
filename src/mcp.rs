@@ -9,10 +9,12 @@ use crate::barcodes::labels::{
     build_bin_label, build_part_label, render_label_svg, BarcodeStyle, LabelPreset,
 };
 use crate::barcodes::pdf::render_labels_pdf;
+use crate::barcodes::phomemo;
 use crate::config::AppConfig;
 use crate::db::Database;
 use crate::export;
 use crate::models::*;
+use crate::scrape;
 
 pub fn run_mcp_stdio(cfg: &AppConfig, db: &Database) -> Result<()> {
     let stdin = io::stdin();
@@ -99,7 +101,8 @@ fn dispatch_tool(name: &str, args: &Value, cfg: &AppConfig, db: &Database) -> Re
             let loc = args.get("location").and_then(|v| v.as_str());
             let sup = args.get("supplier").and_then(|v| v.as_str());
             let low = args.get("low_stock_only").and_then(|v| v.as_bool()).unwrap_or(false);
-            Ok(serde_json::to_value(db.list_parts(q, cat, loc, sup, low)?)?)
+            let sort = args.get("sort").and_then(|v| v.as_str());
+            Ok(serde_json::to_value(db.list_parts_sorted(q, cat, loc, sup, low, sort)?)?)
         }
         "get_part" => {
             let sku = req_str(args, "sku")?;
@@ -193,7 +196,17 @@ fn dispatch_tool(name: &str, args: &Value, cfg: &AppConfig, db: &Database) -> Re
             let kind = args.get("kind").and_then(|v| v.as_str()).unwrap_or("part");
             let id = req_str(args, "id")?;
             let barcode = BarcodeStyle::from_str(args.get("barcode").and_then(|v| v.as_str()).unwrap_or("combo"));
-            let preset = LabelPreset::from_str(args.get("preset").and_then(|v| v.as_str()).unwrap_or(&cfg.default_label_preset));
+            let w_mm = args.get("w_mm").and_then(|v| v.as_f64());
+            let h_mm = args.get("h_mm").and_then(|v| v.as_f64());
+            let w_in = args.get("w_in").and_then(|v| v.as_f64());
+            let h_in = args.get("h_in").and_then(|v| v.as_f64());
+            let preset = LabelPreset::from_dimensions(
+                Some(args.get("preset").and_then(|v| v.as_str()).unwrap_or(&cfg.default_label_preset)),
+                w_mm,
+                h_mm,
+                w_in,
+                h_in,
+            );
             let fmt = args.get("format").and_then(|v| v.as_str()).unwrap_or("pdf").to_ascii_lowercase();
 
             let spec = if kind.eq_ignore_ascii_case("bin") || kind.eq_ignore_ascii_case("location") {
@@ -208,20 +221,40 @@ fn dispatch_tool(name: &str, args: &Value, cfg: &AppConfig, db: &Database) -> Re
             let labels_dir = cfg.data_dir.join("labels");
             fs::create_dir_all(&labels_dir)?;
             let safe_id = id.replace(['/', '\\', ' '], "_");
-            let ext = if fmt == "svg" { "svg" } else { "pdf" };
+            let ext = match fmt.as_str() {
+                "svg" => "svg",
+                "png" => "png",
+                "phomemo" => "phomemo",
+                _ => "pdf",
+            };
+            let w_out = spec.width_mm;
+            let h_out = spec.height_mm;
             let out_path = labels_dir.join(format!("{}_{}.{}", kind, safe_id, ext));
             if ext == "svg" {
                 fs::write(&out_path, render_label_svg(&spec))?;
+            } else if ext == "png" {
+                fs::write(&out_path, phomemo::render_label_png(&spec, phomemo::PHOMEMO_DPI)?)?;
+            } else if ext == "phomemo" {
+                let luma = phomemo::rasterize_label_spec_to_luma(&spec, phomemo::PHOMEMO_DPI);
+                let pkt = phomemo::encode_m110_packet(&luma, 10, "gap", 1);
+                fs::write(&out_path, pkt)?;
             } else {
                 fs::write(&out_path, render_labels_pdf(&[spec])?)?;
             }
-            Ok(json!({ "path": out_path, "format": ext }))
+            Ok(json!({ "path": out_path, "format": ext, "width_mm": w_out, "height_mm": h_out }))
         }
         "decode_barcode" => {
             let path = Path::new(req_str(args, "image_path")?);
             let bytes = fs::read(path)?;
             let decoded = decode_image_bytes(&bytes, db)?;
             Ok(serde_json::to_value(decoded)?)
+        }
+        "fetch_product_url" => {
+            let url = req_str(args, "url")?;
+            let draft = tokio::task::block_in_place(|| {
+                tokio::runtime::Handle::current().block_on(scrape::fetch_product_url(url, db))
+            })?;
+            Ok(serde_json::to_value(draft)?)
         }
         _ => Err(anyhow!("Unknown tool: {}", name)),
     }
@@ -237,10 +270,10 @@ fn req_str<'a>(args: &'a Value, key: &str) -> Result<&'a str> {
 
 fn tool_definitions() -> Vec<Value> {
     vec![
-        json!({"name":"search_parts","description":"Search inventory parts by query, category, location, supplier, or low-stock status","inputSchema":{"type":"object","properties":{"query":{"type":"string"},"category":{"type":"string"},"location":{"type":"string"},"supplier":{"type":"string"},"low_stock_only":{"type":"boolean"}}}}),
+        json!({"name":"search_parts","description":"Search inventory parts by query (SKU, name, spec, description, notes, MPN, supplier, location, projects), category, location, supplier, or low-stock status, with sorting by date added/modified/etc.","inputSchema":{"type":"object","properties":{"query":{"type":"string"},"category":{"type":"string"},"location":{"type":"string"},"supplier":{"type":"string"},"low_stock_only":{"type":"boolean"},"sort":{"type":"string","enum":["category_sku","sku_asc","created_desc","created_asc","updated_desc","updated_asc","name_asc","qty_asc","qty_desc","value_desc"]}}}}),
         json!({"name":"get_part","description":"Get full part details, alternate suppliers, and stock movement history","inputSchema":{"type":"object","required":["sku"],"properties":{"sku":{"type":"string"}}}}),
-        json!({"name":"add_part","description":"Create or update a part with location, supplier, MPN, and unit cost","inputSchema":{"type":"object","required":["sku","category","name"],"properties":{"sku":{"type":"string"},"category":{"type":"string"},"name":{"type":"string"},"spec":{"type":"string"},"package":{"type":"string"},"qty":{"type":"integer"},"min_qty":{"type":"integer"},"unit_cost":{"type":"number"},"location_code":{"type":"string"},"supplier_name":{"type":"string"},"mpn":{"type":"string"},"supplier_sku":{"type":"string"},"product_url":{"type":"string"},"projects_tags":{"type":"string"}}}}),
-        json!({"name":"update_part","description":"Update an existing part's fields","inputSchema":{"type":"object","required":["sku","category","name"],"properties":{"sku":{"type":"string"},"category":{"type":"string"},"name":{"type":"string"},"spec":{"type":"string"},"package":{"type":"string"},"qty":{"type":"integer"},"min_qty":{"type":"integer"},"unit_cost":{"type":"number"},"location_code":{"type":"string"},"supplier_name":{"type":"string"},"mpn":{"type":"string"},"supplier_sku":{"type":"string"}}}}),
+        json!({"name":"add_part","description":"Create or update a part with location, supplier, MPN, unit cost, description, notes, and image URLs","inputSchema":{"type":"object","required":["sku","category","name"],"properties":{"sku":{"type":"string"},"category":{"type":"string"},"name":{"type":"string"},"spec":{"type":"string"},"package":{"type":"string"},"qty":{"type":"integer"},"min_qty":{"type":"integer"},"unit_cost":{"type":"number"},"location_code":{"type":"string"},"supplier_name":{"type":"string"},"mpn":{"type":"string"},"supplier_sku":{"type":"string"},"product_url":{"type":"string"},"datasheet_url":{"type":"string"},"projects_tags":{"type":"string"},"description":{"type":"string"},"notes":{"type":"string"},"image_url":{"type":"string"},"pinout_image_url":{"type":"string"}}}}),
+        json!({"name":"update_part","description":"Update an existing part's fields including description, notes, and images","inputSchema":{"type":"object","required":["sku","category","name"],"properties":{"sku":{"type":"string"},"category":{"type":"string"},"name":{"type":"string"},"spec":{"type":"string"},"package":{"type":"string"},"qty":{"type":"integer"},"min_qty":{"type":"integer"},"unit_cost":{"type":"number"},"location_code":{"type":"string"},"supplier_name":{"type":"string"},"mpn":{"type":"string"},"supplier_sku":{"type":"string"},"product_url":{"type":"string"},"datasheet_url":{"type":"string"},"projects_tags":{"type":"string"},"description":{"type":"string"},"notes":{"type":"string"},"image_url":{"type":"string"},"pinout_image_url":{"type":"string"}}}}),
         json!({"name":"adjust_stock","description":"Adjust part quantity with optional restock unit cost and movement note","inputSchema":{"type":"object","required":["sku","delta"],"properties":{"sku":{"type":"string"},"delta":{"type":"integer"},"reason":{"type":"string"},"note":{"type":"string"},"unit_cost":{"type":"number"},"supplier_id":{"type":"integer"},"project_slug":{"type":"string"}}}}),
         json!({"name":"move_part","description":"Move a part to a different bin/location","inputSchema":{"type":"object","required":["sku","location_code"],"properties":{"sku":{"type":"string"},"location_code":{"type":"string"},"note":{"type":"string"}}}}),
         json!({"name":"list_locations","description":"List all storage bins/locations with SKU count, unit count, and value","inputSchema":{"type":"object","properties":{}}}),
@@ -253,7 +286,8 @@ fn tool_definitions() -> Vec<Value> {
         json!({"name":"read_project","description":"Read a project Markdown page and BOM","inputSchema":{"type":"object","required":["name"],"properties":{"name":{"type":"string"}}}}),
         json!({"name":"check_bom","description":"Check inventory availability, bin locations, and cost rollup for a project BOM","inputSchema":{"type":"object","required":["project_name"],"properties":{"project_name":{"type":"string"}}}}),
         json!({"name":"deduct_bom","description":"Atomically deduct all parts for a project BOM build","inputSchema":{"type":"object","required":["project_name"],"properties":{"project_name":{"type":"string"},"multiplier":{"type":"integer"},"note":{"type":"string"}}}}),
-        json!({"name":"generate_label","description":"Generate a thermal SVG or vector PDF barcode label for a part or bin","inputSchema":{"type":"object","required":["kind","id"],"properties":{"kind":{"type":"string","enum":["part","bin"]},"id":{"type":"string"},"barcode":{"type":"string","enum":["combo","code128","qr"]},"preset":{"type":"string","enum":["2x1","2.25x1.25","ql62x29","ql62x42"]},"format":{"type":"string","enum":["pdf","svg"]}}}}),
+        json!({"name":"generate_label","description":"Generate a thermal SVG, vector PDF, 203-DPI PNG, or raw Phomemo M110 ESC/POS file for a part or bin (supports presets or custom w_mm/h_mm or w_in/h_in)","inputSchema":{"type":"object","required":["kind","id"],"properties":{"kind":{"type":"string","enum":["part","bin"]},"id":{"type":"string"},"barcode":{"type":"string","enum":["combo","code128","qr"]},"preset":{"type":"string","enum":["2x1","2.25x1.25","ql62x29","ql62x42","m110_40x30","m110_50x30","m110_40x20","m110_30x20","m110_50x80"]},"w_mm":{"type":"number"},"h_mm":{"type":"number"},"w_in":{"type":"number"},"h_in":{"type":"number"},"format":{"type":"string","enum":["pdf","svg","png","phomemo"]}}}}),
         json!({"name":"decode_barcode","description":"Decode 1D/2D barcodes from an image file and resolve matching part or bin","inputSchema":{"type":"object","required":["image_path"],"properties":{"image_path":{"type":"string"}}}}),
+        json!({"name":"fetch_product_url","description":"Fetch and extract part name, spec, description, price, supplier, SKU, and gallery/pinout image metadata from an Amazon/Adafruit/SparkFun/LCSC/DigiKey or general product URL","inputSchema":{"type":"object","required":["url"],"properties":{"url":{"type":"string"}}}}),
     ]
 }

@@ -26,7 +26,7 @@ impl AppConfig {
         cli_port: Option<u16>,
     ) -> Self {
         let wiki_root = resolve_wiki_root(cli_wiki_root);
-        let mut site_domain = "wiki.local".to_string();
+        let mut site_domain = "benchbear.localhost".to_string();
         let mut port_web: u16 = 8000;
         let mut port_api: u16 = 8765;
         let mut port_inventory: u16 = 8090;

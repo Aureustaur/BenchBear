@@ -4,7 +4,9 @@ mod db;
 mod export;
 mod mcp;
 mod models;
+mod scrape;
 mod ui;
+mod update;
 mod web;
 
 use anyhow::{anyhow, Result};
@@ -75,6 +77,15 @@ enum Commands {
     /// Decode 1D/2D barcodes from an image file and resolve part/bin
     Scan {
         image_path: PathBuf,
+    },
+    /// Fetch and extract part metadata from a product URL
+    FetchUrl {
+        url: String,
+    },
+    /// Check GitHub for newer BenchBear releases
+    CheckUpdate {
+        #[arg(long)]
+        json: bool,
     },
 }
 
@@ -187,6 +198,46 @@ async fn main() -> Result<()> {
             let decoded = decode_image_bytes(&bytes, &db)?;
             println!("{}", serde_json::to_string_pretty(&decoded)?);
         }
+        Commands::FetchUrl { url } => {
+            let db = open_and_sync_db(&cfg)?;
+            let draft = scrape::fetch_product_url(&url, &db).await?;
+            println!("{}", serde_json::to_string_pretty(&draft)?);
+        }
+        Commands::CheckUpdate { json } => {
+            let res = update::check_github_updates(&cfg.wiki_root).await;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&res)?);
+            } else {
+                println!(
+                    ":: [BenchBear] Repo: {} | Current: v{}{}",
+                    res.repo,
+                    res.current_version,
+                    if res.local_commit.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" ({})", res.local_commit)
+                    }
+                );
+                if let Some(err) = &res.error {
+                    println!(":: [BenchBear] Update check failed: {}", err);
+                    println!(":: [BenchBear] Releases: {}", res.release_url);
+                } else if res.update_available {
+                    println!(
+                        ":: [BenchBear] Update available: {} (current v{})",
+                        res.latest_tag, res.current_version
+                    );
+                    println!(":: [BenchBear] Release URL: {}", res.release_url);
+                    println!(":: [BenchBear] Run `{}` to pull, rebuild, and restart.", res.update_command);
+                } else {
+                    let latest_lbl = if res.latest_tag.is_empty() {
+                        format!("v{}", res.current_version)
+                    } else {
+                        res.latest_tag.clone()
+                    };
+                    println!(":: [BenchBear] Up to date (latest: {}).", latest_lbl);
+                }
+            }
+        }
     }
     Ok(())
 }
@@ -232,7 +283,12 @@ mod tests {
                 datasheet_url: String::new(),
                 barcode_value: String::new(),
                 projects_tags: "rover".to_string(),
+                description: "Dual-core 240MHz WiFi BLE MCU with 8MB PSRAM and USB-OTG".to_string(),
                 notes: String::new(),
+                image_path: String::new(),
+                pinout_image_path: String::new(),
+                image_url: String::new(),
+                pinout_image_url: String::new(),
             })
             .unwrap();
         assert_eq!(part.extended_value, 45.0);
@@ -312,6 +368,79 @@ mod tests {
         let (_, _, p_cnt, b_cnt) = db2.import_snapshot(&snap).unwrap();
         assert_eq!(p_cnt, 1);
         assert_eq!(b_cnt, 1);
-        assert_eq!(db2.get_part("MCU-001").unwrap().unwrap().mpn, "ESP32-S3-WROOM-1-N8R8");
+        let p2 = db2.get_part("MCU-001").unwrap().unwrap();
+        assert_eq!(p2.mpn, "ESP32-S3-WROOM-1-N8R8");
+        assert!(p2.description.contains("USB-OTG"));
+
+        // Description search (token-AND) and created/updated timestamp sorting
+        let hits = db
+            .list_parts_sorted(Some("psram usb-otg"), None, None, None, false, None)
+            .unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].sku, "MCU-001");
+
+        db.upsert_part(&UpsertPart {
+            sku: "MCU-002".to_string(),
+            category: "microcontrollers".to_string(),
+            name: "RP2040 Pico".to_string(),
+            spec: "Dual Cortex-M0+".to_string(),
+            package: "DIP-40".to_string(),
+            qty: 5,
+            min_qty: 2,
+            unit_cost: 4.00,
+            currency: "USD".to_string(),
+            location_code: Some("BIN-A1".to_string()),
+            supplier_name: Some("DigiKey".to_string()),
+            mpn: "SC0915".to_string(),
+            supplier_sku: String::new(),
+            product_url: String::new(),
+            datasheet_url: String::new(),
+            barcode_value: String::new(),
+            projects_tags: "-".to_string(),
+            description: "Raspberry Pi RP2040 dual-core board".to_string(),
+            notes: String::new(),
+            image_path: String::new(),
+            pinout_image_path: String::new(),
+            image_url: String::new(),
+            pinout_image_url: String::new(),
+        })
+        .unwrap();
+
+        let created_desc = db
+            .list_parts_sorted(None, None, None, None, false, Some("created_desc"))
+            .unwrap();
+        assert_eq!(created_desc[0].sku, "MCU-002");
+        assert_eq!(created_desc[1].sku, "MCU-001");
+
+        let created_asc = db
+            .list_parts_sorted(None, None, None, None, false, Some("created_asc"))
+            .unwrap();
+        assert_eq!(created_asc[0].sku, "MCU-001");
+
+        // Update MCU-001 after 1.1s so updated_at strictly exceeds MCU-002's
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        db.adjust_stock(
+            "MCU-001",
+            &AdjustStockReq {
+                delta: 3,
+                reason: "restock".to_string(),
+                note: String::new(),
+                unit_cost: None,
+                supplier_id: None,
+                project_slug: None,
+            },
+        )
+        .unwrap();
+
+        let updated_desc = db
+            .list_parts_sorted(None, None, None, None, false, Some("updated_desc"))
+            .unwrap();
+        assert_eq!(updated_desc[0].sku, "MCU-001");
+        assert_eq!(updated_desc[1].sku, "MCU-002");
+
+        let updated_asc = db
+            .list_parts_sorted(None, None, None, None, false, Some("updated_asc"))
+            .unwrap();
+        assert_eq!(updated_asc[0].sku, "MCU-002");
     }
 }

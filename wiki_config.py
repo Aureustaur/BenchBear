@@ -121,7 +121,7 @@ def load_wiki_config(config_path: str = None) -> Dict[str, Any]:
     cfg: Dict[str, Any] = {
         "site_name": "BenchBear",
         "projects_dir": None,
-        "site_domain": "wiki.local",
+        "site_domain": "benchbear.localhost",
         "ollama_url": "http://127.0.0.1:11434",
         "ollama_model": "qwen2.5-coder:7b",
         "port_web": 8000,

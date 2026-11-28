@@ -23,7 +23,7 @@ print(f"export DATA_DIR=\"{cfg[\"data_dir\"]}\"")
 fi
 
 export PROJECTS_DIR="${PROJECTS_DIR:-$HOME/Projects}"
-HOST_NAME="${HOST_NAME:-wiki.local}"
+HOST_NAME="${HOST_NAME:-benchbear.localhost}"
 PORT_WEB="${PORT_WEB:-8000}"
 PORT_API="${PORT_API:-8765}"
 PORT_INV="${PORT_INV:-8090}"
@@ -33,6 +33,13 @@ LOCAL_VENV="$HOME/.local/share/benchbear/venv"
 LEGACY_VENV="$HOME/.local/share/projects-parts-wiki/venv"
 KODIAK_VENV="$HOME/.local/share/kodiak/projectswiki-venv"
 RUST_BIN="$WIKI_DIR/target/release/benchbear"
+if [[ ! -x "$RUST_BIN" ]]; then
+    if [[ -x "$WIKI_DIR/benchbear" ]]; then
+        RUST_BIN="$WIKI_DIR/benchbear"
+    elif [[ -x "$WIKI_DIR/bin/benchbear" ]]; then
+        RUST_BIN="$WIKI_DIR/bin/benchbear"
+    fi
+fi
 SYSCTL_CONF="/etc/sysctl.d/90-wiki-local.conf"
 SERVICE_FILE="$HOME/.config/systemd/user/projects-wiki.service"
 LOG_FILE="/tmp/projects-wiki.log"
@@ -202,7 +209,7 @@ resolve_runtime_urls() {
     URL="http://127.0.0.1:${PORT_WEB}"
 
     local has_host=0
-    if grep -qE "^[[:space:]]*127\.0\.0\.1[[:space:]]+.*\\b${HOST_NAME}\\b" /etc/hosts 2>/dev/null; then
+    if [[ "$HOST_NAME" == *.localhost ]] || grep -qE "^[[:space:]]*127\.0\.0\.1[[:space:]]+.*\\b${HOST_NAME}\\b" /etc/hosts 2>/dev/null; then
         has_host=1
     fi
 
@@ -258,7 +265,9 @@ start_background() {
     printf "%s\n%s\n%s\n" "$api_pid" "$inv_pid" "$mk_pid" > "$PID_FILE"
 
     for _ in {1..15}; do
-        if ss -tln 2>/dev/null | grep -qE "${BIND_ADDR}\\b"; then
+        if command -v ss >/dev/null 2>&1 && ss -tln 2>/dev/null | grep -qE "${BIND_ADDR}\\b"; then
+            break
+        elif command -v lsof >/dev/null 2>&1 && lsof -iTCP:"${PORT_WEB}" -sTCP:LISTEN >/dev/null 2>&1; then
             break
         fi
         sleep 0.3
@@ -350,6 +359,38 @@ case "$cmd" in
         ensure_rust_binary
         "$RUST_BIN" --wiki-root "$WIKI_DIR" --data-dir "$DATA_DIR" label "${@:2}"
         ;;
+    check-update)
+        if [[ -x "$RUST_BIN" ]]; then
+            "$RUST_BIN" --wiki-root "$WIKI_DIR" --data-dir "$DATA_DIR" check-update "${@:2}"
+        else
+            echo ":: [BenchBear] Binary not built yet; run './wiki.sh build-rust' or check https://github.com/morganlowe/BenchBear/releases"
+        fi
+        ;;
+    update)
+        cd "$WIKI_DIR"
+        if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+            echo ":: [BenchBear] Error: $WIKI_DIR is not a git repository; cannot auto-update."
+            exit 1
+        fi
+        if [[ -n "$(git status --porcelain)" ]]; then
+            echo ":: [BenchBear] Uncommitted local changes detected in $WIKI_DIR."
+            echo ":: [BenchBear] Commit or stash your local changes before running './wiki.sh update'."
+            exit 1
+        fi
+        echo ":: [BenchBear] Fetching latest commits and tags from GitHub..."
+        git fetch --tags origin
+        git pull --ff-only
+        echo ":: [BenchBear] Rebuilding release binary..."
+        cargo build --release
+        sync_catalog
+        if systemctl --user is-active --quiet projects-wiki.service 2>/dev/null; then
+            systemctl --user restart projects-wiki.service
+            echo ":: [BenchBear] Updated and restarted systemd service."
+        else
+            stop_all
+            start_background
+        fi
+        ;;
     status)
         if systemctl --user is-active --quiet projects-wiki.service 2>/dev/null; then
             echo ":: [ProjectsWiki] Running (systemd service: projects-wiki.service)"
@@ -371,7 +412,7 @@ case "$cmd" in
         exit 3
         ;;
     *)
-        echo "Usage: wiki [start | stop | restart | status | sync | build | build-rust | labels | logs | setup]"
+        echo "Usage: wiki [start | stop | restart | status | sync | build | build-rust | labels | check-update | update | logs | setup]"
         exit 1
         ;;
 esac
