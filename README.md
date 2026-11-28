@@ -747,3 +747,7 @@ Contributions are welcome. Please keep emojis out of source code, scripts, and d
 BenchBear is free software released under the **GNU General Public License v3.0** (`GPL-3.0-only`). You may use, study, share, and modify it; any distributed derivative work must also be licensed under GPLv3 with source available. See [LICENSE](LICENSE).
 
 Copyright (c) 2026 Aureus K'Tharr.
+
+<p align="center">
+  <img src="docs/Bear-built-logo.png" alt="Bear Built" width="140" />
+</p>
