@@ -6,6 +6,7 @@ pkgdesc="Local-first hardware projects wiki, parts inventory, BOMs, and thermal 
 arch=('x86_64')
 url="https://github.com/morganlowe/BenchBear"
 license=('GPL-3.0-only')
+options=('!debug')
 depends=('python')
 optdepends=(
     'zbar: 1D barcode decoding from camera/images'
