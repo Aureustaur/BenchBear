@@ -24,27 +24,15 @@ jobs:
           - platform: linux-x86_64
             os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            ext: ""
-            archive: tar.gz
-            run_tests: true
+            archive: linux_pkg
           - platform: macos-arm64
-            os: macos-14
+            os: macos-latest
             target: aarch64-apple-darwin
-            ext: ""
             archive: tar.gz
-            run_tests: true
-          - platform: macos-x86_64
-            os: macos-14
-            target: x86_64-apple-darwin
-            ext: ""
-            archive: tar.gz
-            run_tests: false
           - platform: windows-x86_64
             os: windows-latest
             target: x86_64-pc-windows-msvc
-            ext: ".exe"
             archive: zip
-            run_tests: true
 
     runs-on: ${{ matrix.os }}
 
@@ -67,27 +55,42 @@ jobs:
           key: ${{ runner.os }}-${{ matrix.target }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Run unit tests
-        if: matrix.run_tests
         run: cargo test --locked --target ${{ matrix.target }}
 
       - name: Build release binary
         run: cargo build --release --locked --target ${{ matrix.target }}
 
-      - name: Package release archive (Unix)
+      - name: Package Linux archives (.tar.gz, .deb, .rpm)
+        if: matrix.archive == 'linux_pkg'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm
+          TAG="${{ github.event.inputs.tag }}"
+          if [ -z "$TAG" ]; then TAG="${GITHUB_REF_NAME}"; fi
+          VER="${TAG#v}"
+          bash packaging/build-linux-packages.sh "$VER" "$TAG" "target/${{ matrix.target }}/release/benchbear"
+
+      - name: Upload Linux binary for Arch job
+        if: matrix.archive == 'linux_pkg'
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-binary
+          path: target/${{ matrix.target }}/release/benchbear
+
+      - name: Package release archive (macOS Apple Silicon)
         if: matrix.archive == 'tar.gz'
         shell: bash
         run: |
           TAG="${{ github.event.inputs.tag }}"
-          if [ -z "$TAG" ]; then
-            TAG="${GITHUB_REF_NAME}"
-          fi
+          if [ -z "$TAG" ]; then TAG="${GITHUB_REF_NAME}"; fi
           STAGE="benchbear-${TAG}-${{ matrix.platform }}"
           rm -rf dist && mkdir -p "dist/${STAGE}/docs" "dist/${STAGE}/projects"
           cp "target/${{ matrix.target }}/release/benchbear" "dist/${STAGE}/benchbear"
           chmod +x "dist/${STAGE}/benchbear"
           cp wiki.sh benchbear.ps1 benchbear.bat wiki_server.py wiki_config.py sync_api.py \
              make_wiki.py build_wiki.py rebuild_accurate_docs.py inspect_projects.py \
-             config.example.toml README.md LICENSE "dist/${STAGE}/"
+             config.example.toml mkdocs.example.yml README.md LICENSE "dist/${STAGE}/"
           chmod +x "dist/${STAGE}/wiki.sh"
           cp -r configs inventory "dist/${STAGE}/"
           cp docs/Bear-built-logo.png docs/extra.css docs/extra.js docs/index.md \
@@ -95,7 +98,7 @@ jobs:
           cp projects/demo-project.md projects/rover.md "dist/${STAGE}/projects/"
           tar -C dist -czf "dist/benchbear-${TAG}-${{ matrix.platform }}.tar.gz" "${STAGE}"
 
-      - name: Package release archive (Windows)
+      - name: Package release archive (Windows x64)
         if: matrix.archive == 'zip'
         shell: pwsh
         run: |
@@ -107,46 +110,97 @@ jobs:
           Copy-Item "target\${{ matrix.target }}\release\benchbear.exe" "dist\$stage\benchbear.exe"
           Copy-Item wiki.sh, benchbear.ps1, benchbear.bat, wiki_server.py, wiki_config.py, sync_api.py, `
                     make_wiki.py, build_wiki.py, rebuild_accurate_docs.py, inspect_projects.py, `
-                    config.example.toml, README.md, LICENSE "dist\$stage\"
+                    config.example.toml, mkdocs.example.yml, README.md, LICENSE "dist\$stage\"
           Copy-Item -Recurse configs, inventory "dist\$stage\"
           Copy-Item docs\Bear-built-logo.png, docs\extra.css, docs\extra.js, docs\index.md, `
                     docs\inventory-hub.md, docs\demo-project.md "dist\$stage\docs\"
           Copy-Item projects\demo-project.md, projects\rover.md "dist\$stage\projects\"
           Compress-Archive -Path "dist\$stage" -DestinationPath "dist\benchbear-$tag-${{ matrix.platform }}.zip" -Force
 
-      - name: Upload build artifact
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: release-${{ matrix.platform }}
           path: |
             dist/*.tar.gz
             dist/*.zip
+            dist/*.deb
+            dist/*.rpm
 
-  publish:
-    name: Publish GitHub Release
+  build-arch:
+    name: Build (archlinux-x86_64)
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - name: Download build artifacts
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download compiled Linux binary
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-binary
+          path: bin_in
+
+      - name: Build Arch .pkg.tar.zst inside archlinux:base-devel
+        shell: bash
+        run: |
+          TAG="${{ github.event.inputs.tag }}"
+          if [ -z "$TAG" ]; then TAG="${GITHUB_REF_NAME}"; fi
+          VER="${TAG#v}"
+          rm -rf arch_stage && mkdir -p arch_stage/src_bundle/packaging arch_stage/out
+          cp bin_in/benchbear arch_stage/src_bundle/benchbear
+          chmod +x arch_stage/src_bundle/benchbear
+          cp -r packaging/benchbear-wiki.sh packaging/benchbear.desktop arch_stage/src_bundle/packaging/
+          cp wiki.sh wiki_server.py wiki_config.py sync_api.py make_wiki.py build_wiki.py \
+             rebuild_accurate_docs.py inspect_projects.py config.example.toml \
+             mkdocs.example.yml README.md LICENSE arch_stage/src_bundle/
+          cp -r configs inventory arch_stage/src_bundle/
+          mkdir -p arch_stage/src_bundle/docs arch_stage/src_bundle/projects
+          cp docs/Bear-built-logo.png docs/extra.css docs/extra.js \
+             docs/index.md docs/inventory-hub.md docs/demo-project.md arch_stage/src_bundle/docs/
+          cp projects/demo-project.md projects/rover.md arch_stage/src_bundle/projects/
+          cp packaging/arch/PKGBUILD arch_stage/PKGBUILD
+          sed -i "s/^pkgver=.*/pkgver=${VER}/" arch_stage/PKGBUILD
+          docker run --rm -v "$PWD/arch_stage:/work" archlinux:base-devel bash -c "
+            set -euo pipefail
+            useradd -m builder
+            cp -r /work /home/builder/build
+            chown -R builder:builder /home/builder/build
+            su - builder -c 'cd /home/builder/build && makepkg -f --noconfirm --nodeps'
+            cp /home/builder/build/*.pkg.tar.zst /work/out/
+          "
+
+      - name: Upload Arch package
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-archlinux
+          path: arch_stage/out/*.pkg.tar.zst
+
+  publish:
+    name: Publish GitHub Release
+    needs: [build, build-arch]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all release artifacts
         uses: actions/download-artifact@v4
         with:
           path: artifacts
           merge-multiple: true
+          pattern: release-*
 
-      - name: Generate checksums & upload to GitHub Release
+      - name: Generate checksums & publish to GitHub Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd artifacts
-          sha256sum *.tar.gz *.zip > SHA256SUMS.txt
+          ls -la
+          sha256sum *.tar.gz *.zip *.deb *.rpm *.pkg.tar.zst > SHA256SUMS.txt
           TAG="${{ github.event.inputs.tag }}"
-          if [ -z "$TAG" ]; then
-            TAG="${GITHUB_REF_NAME}"
-          fi
+          if [ -z "$TAG" ]; then TAG="${GITHUB_REF_NAME}"; fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" --clobber *.tar.gz *.zip SHA256SUMS.txt
+            gh release upload "$TAG" --clobber *.tar.gz *.zip *.deb *.rpm *.pkg.tar.zst SHA256SUMS.txt
           else
-            gh release create "$TAG" *.tar.gz *.zip SHA256SUMS.txt \
+            gh release create "$TAG" *.tar.gz *.zip *.deb *.rpm *.pkg.tar.zst SHA256SUMS.txt \
               --title "BenchBear $TAG" \
               --generate-notes
           fi

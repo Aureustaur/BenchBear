@@ -167,6 +167,12 @@ fn resolve_wiki_root(cli_wiki_root: Option<&Path>) -> PathBuf {
             }
         }
     }
+    if let Some(home) = home_dir() {
+        let pkg_workspace = home.join(".local/share/benchbear/workspace");
+        if pkg_workspace.join("inventory").is_dir() || pkg_workspace.join("data").is_dir() {
+            return pkg_workspace;
+        }
+    }
     env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
 }
 

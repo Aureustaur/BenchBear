@@ -1,0 +1,41 @@
+# Maintainer: Aureus K'Tharr
+pkgname=benchbear
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Local-first hardware projects wiki, parts inventory, BOMs, and thermal barcode engine"
+arch=('x86_64')
+url="https://github.com/morganlowe/BenchBear"
+license=('GPL-3.0-only')
+depends=('python')
+optdepends=(
+    'zbar: 1D barcode decoding from camera/images'
+    'ollama: optional local AI project doc synthesis'
+)
+source=()
+
+package() {
+    cd "$startdir/src_bundle"
+    install -Dm755 benchbear "$pkgdir/usr/bin/benchbear"
+    install -Dm755 packaging/benchbear-wiki.sh "$pkgdir/usr/bin/benchbear-wiki"
+    install -Dm644 packaging/benchbear.desktop "$pkgdir/usr/share/applications/benchbear.desktop"
+    install -Dm644 docs/Bear-built-logo.png "$pkgdir/usr/share/pixmaps/benchbear.png"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+
+    install -dm755 "$pkgdir/usr/share/benchbear/docs" \
+                   "$pkgdir/usr/share/benchbear/projects" \
+                   "$pkgdir/usr/share/benchbear/inventory" \
+                   "$pkgdir/usr/share/benchbear/configs"
+
+    echo "$pkgver-$pkgrel" > "$pkgdir/usr/share/benchbear/.version"
+    install -m755 wiki.sh "$pkgdir/usr/share/benchbear/wiki.sh"
+    install -m644 wiki_server.py wiki_config.py sync_api.py make_wiki.py build_wiki.py \
+                 rebuild_accurate_docs.py inspect_projects.py config.example.toml mkdocs.example.yml README.md \
+                 "$pkgdir/usr/share/benchbear/"
+    cp -r configs/* "$pkgdir/usr/share/benchbear/configs/"
+    cp -r inventory/* "$pkgdir/usr/share/benchbear/inventory/"
+    install -m644 docs/Bear-built-logo.png docs/extra.css docs/extra.js docs/index.md \
+                 docs/inventory-hub.md docs/demo-project.md \
+                 "$pkgdir/usr/share/benchbear/docs/"
+    install -m644 projects/demo-project.md projects/rover.md \
+                 "$pkgdir/usr/share/benchbear/projects/"
+}

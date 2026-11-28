@@ -131,13 +131,15 @@ Install optional `zbar` on Linux: `sudo apt install zbar-tools` or `sudo pacman 
 
 ## Installation
 
-### Prebuilt release bundles (Linux, macOS & Windows)
+### Prebuilt release packages & bundles (Windows x64, macOS Apple Silicon, Arch, Debian/Ubuntu & Fedora/RPM)
 
-Download the matching archive from the [Releases page](https://github.com/morganlowe/BenchBear/releases):
-- **Linux (x86_64):** `benchbear-v1.0.0-linux-x86_64.tar.gz` -> extract and run `./wiki.sh start`
-- **macOS (Apple Silicon):** `benchbear-v1.0.0-macos-arm64.tar.gz` -> extract and run `./wiki.sh start`
-- **macOS (Intel):** `benchbear-v1.0.0-macos-x86_64.tar.gz` -> extract and run `./wiki.sh start`
-- **Windows (x86_64):** `benchbear-v1.0.0-windows-x86_64.zip` -> extract and double-click `benchbear.bat` (or run `.\benchbear.ps1 start`)
+Download the matching installer or archive from the [Releases page](https://github.com/morganlowe/BenchBear/releases):
+- **Windows (x64):** `benchbear-v1.0.0-windows-x86_64.zip` -> extract and double-click `benchbear.bat` (or run `.\benchbear.ps1 start`)
+- **macOS (Apple Silicon arm64):** `benchbear-v1.0.0-macos-arm64.tar.gz` -> extract and run `./wiki.sh start`
+- **Arch Linux:** `benchbear-1.0.0-1-x86_64.pkg.tar.zst` -> `sudo pacman -U benchbear-1.0.0-1-x86_64.pkg.tar.zst`, then run `benchbear-wiki start`
+- **Debian / Ubuntu:** `benchbear_1.0.0_amd64.deb` -> `sudo apt install ./benchbear_1.0.0_amd64.deb`, then run `benchbear-wiki start`
+- **Fedora / RHEL / openSUSE:** `benchbear-1.0.0-1.x86_64.rpm` -> `sudo dnf install ./benchbear-1.0.0-1.x86_64.rpm`, then run `benchbear-wiki start`
+- **Portable Linux (x86_64):** `benchbear-v1.0.0-linux-x86_64.tar.gz` -> extract and run `./wiki.sh start`
 
 > [!NOTE]
 > On macOS, if Gatekeeper warns about an unsigned downloaded binary, run `xattr -d com.apple.quarantine ./benchbear` once inside the extracted folder.

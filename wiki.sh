@@ -32,12 +32,14 @@ DATA_DIR="${DATA_DIR:-$WIKI_DIR/data}"
 LOCAL_VENV="$HOME/.local/share/benchbear/venv"
 LEGACY_VENV="$HOME/.local/share/projects-parts-wiki/venv"
 KODIAK_VENV="$HOME/.local/share/kodiak/projectswiki-venv"
-RUST_BIN="$WIKI_DIR/target/release/benchbear"
+RUST_BIN="${RUST_BIN:-$WIKI_DIR/target/release/benchbear}"
 if [[ ! -x "$RUST_BIN" ]]; then
     if [[ -x "$WIKI_DIR/benchbear" ]]; then
         RUST_BIN="$WIKI_DIR/benchbear"
     elif [[ -x "$WIKI_DIR/bin/benchbear" ]]; then
         RUST_BIN="$WIKI_DIR/bin/benchbear"
+    elif command -v benchbear >/dev/null 2>&1; then
+        RUST_BIN="$(command -v benchbear)"
     fi
 fi
 SYSCTL_CONF="/etc/sysctl.d/90-wiki-local.conf"

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=BenchBear
+GenericName=Hardware Projects & Parts Inventory Wiki
+Comment=Local-first hardware projects wiki, parts inventory, BOMs, and barcode labels
+Exec=/usr/bin/benchbear-wiki start
+Icon=benchbear
+Terminal=true
+Categories=Development;Electronics;Utility;
+StartupNotify=false
