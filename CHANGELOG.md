@@ -2,6 +2,23 @@
 
 All notable changes to BenchBear are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-02
+
+### Added
+
+- **Browser-Downloadable Inventory Exports (`src/export.rs`, `src/web.rs`)**:
+  - Added `GET /api/export/download` (`download_export_handler`) supporting `format=md|csv|json`, optional active-filter scoping (`?q=&category=&location=&supplier=&low_stock=true`), and `inline=1` text mode.
+  - Added `build_combined_markdown()` to generate a single self-contained Markdown sheet (`benchbear-inventory-YYYY-MM-DD.md`) with summary stats, parts grouped by category, specs/packages/bins/suppliers/MPNs/links, part details & notes, storage locations, suppliers, low-stock reorder lists, and project BOMs.
+  - Added `build_parts_csv()` with RFC 4180 cell quoting for Excel, Google Sheets, and AI uploads.
+  - Added `test_build_parts_csv_escapes_rfc4180` and `test_build_combined_markdown_full_and_filtered` unit coverage (`19` Rust tests total).
+- **Export & Download Inventory Modal & Clipboard Copy (`src/ui_page.html`)**:
+  - Added `#exportDialog` with one-click browser downloads (`.md`, `.csv`, `.json`), one-click **Copy Markdown** clipboard export (with plain-HTTP/iframe fallback) for pasting directly into Gemini or other AI tools, an optional **Only export currently filtered inventory** toggle, and inline timestamp confirmation for local sync.
+
+### Changed
+
+- **Clarified Export vs. Local Wiki Sync (`src/ui_page.html`)**:
+  - Replaced the ambiguous **Sync Markdown** header and embedded-strip button with **Export / Download**, added a **Download Sheet** button to the Inventory tab toolbar, and moved local disk regeneration (`POST /api/export`) into a clearly labeled **Local Wiki & Folder Sync** section inside the export dialog.
+
 ## [1.1.0] - 2026-11-28
 
 ### Added
@@ -64,6 +81,7 @@ First stable release.
 
 - Pre-release snapshot published while the project was being separated from Kodiak.
 
+[1.2.0]: https://github.com/morganlowe/BenchBear/releases/tag/v1.2.0
 [1.1.0]: https://github.com/morganlowe/BenchBear/releases/tag/v1.1.0
 [1.0.0]: https://github.com/morganlowe/BenchBear/releases/tag/v1.0.0
 [0.2.0]: https://github.com/morganlowe/BenchBear/commit/96755f1
