@@ -2,6 +2,32 @@
 
 All notable changes to BenchBear are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-06
+
+### Added
+
+- **Category, Location/Bin & Primary Supplier Dropdowns with Inline Creation (`src/ui_page.html`, `docs/extra.js`)**:
+  - Replaced text/datalist inputs in the Add/Edit Part modal with `<select>` dropdowns for `Category *`, `Location / Bin`, and `Primary Supplier`, each with an inline `+ Add new ...` input row, `Enter` to confirm, `Escape` to cancel without closing the modal, automatic category slug normalization, and auto-commit on **Save Part**.
+- **Auto-SKU Generation & Category-to-SKU Sync (`src/web.rs`, `src/ui_page.html`)**:
+  - Added `GET /api/parts/next-sku?category=...` (`next_sku_handler`) backed by `Database::next_sku_for_category`.
+  - Auto-populates the next available SKU on modal open in Add mode, keeps the SKU prefix synchronized when changing categories, and adds an **Auto** button (`#pfSkuAutoBtn`) plus duplicate-SKU hints (`#pfSkuHint`).
+- **Category Audit & Bulk Reclassification (`src/db.rs`, `src/web.rs`, `src/scrape.rs`, `src/ui_page.html`)**:
+  - Added `GET /api/parts/audit-categories` (`audit_categories_handler`) and `POST /api/parts/reclassify` (`reclassify_parts_handler`) with transactional `Database::update_part_categories()`.
+  - Added `classify_part_category_with_reason()` with word-boundary keyword matching, expanded sensor/module/audio/RF/charger/relay/hardware rules, and compatibility-clause stripping (`"for Arduino"`, `"compatible with ESP32"`) so sensors and modules are not misclassified as `microcontrollers`.
+  - Added the **Audit Categories** modal (`#catAuditDialog`) in the Inventory toolbar to review flagged mismatches, inspect classification reasons, override any target category via dropdown, and apply selected updates in one click.
+- **Existing-Part Duplicate Detection & Stock Merge (`src/ui_page.html`)**:
+  - Added live multi-signal duplicate detection (`findPotentialDuplicateParts`) checking exact SKU, normalized Product URL / Amazon ASIN, Supplier SKU, MPN, and Part Name / IC model tokens (e.g. `BME280`, `ESP32-S3`, `PCM5102`, `RP2040`).
+  - Added `#pfDupBanner` with one-click **`+ Add <qty> to Stock`**, **`Edit <SKU>`**, and **`Ignore & Keep as New`** actions plus a save-time confirmation guard in Add mode.
+- **Add/Edit Part Modal Workflow Upgrades & Dev Live Reload (`src/ui_page.html`, `src/ui.rs`, `scripts/dev_sync.sh`)**:
+  - Added wider 4-column modal fields for Part Name, Spec, and URLs, inline external-link buttons (`↗`), bidirectional `Quantity`/`Unit Cost` and `Final Qty`/`Final Cost` calculator sync, image drag-and-drop + clipboard **Paste**, **Save & Add Another**, and `#pkgList`/`#projList` datalists.
+  - Added optional `BENCHBEAR_UI_HTML` disk template reload in `src/ui.rs` and `scripts/dev_sync.sh` for automatic local dev sync with systemd and `Kodiak/BenchBear`.
+
+### Changed
+
+- **Full-Page Compact Layout Revamp (`src/ui_page.html`)**:
+  - Streamlined top chrome into a compact `44px` sticky `.topbar` with a clickable **Low** stock filter pill and compact `.embed-strip` for embedded views.
+  - Combined the tab strip and barcode scanner into a unified `.app-nav` row, tightened the Inventory filter toolbar onto a single row with a `/` keyboard search shortcut, consolidated the Inventory table into 7 overflow-free columns with inline `−` / `+` stock steppers, made valuation summary rows clickable, and made the Label Studio live preview sticky.
+
 ## [1.2.0] - 2026-12-02
 
 ### Added
@@ -81,6 +107,7 @@ First stable release.
 
 - Pre-release snapshot published while the project was being separated from Kodiak.
 
+[1.3.0]: https://github.com/morganlowe/BenchBear/releases/tag/v1.3.0
 [1.2.0]: https://github.com/morganlowe/BenchBear/releases/tag/v1.2.0
 [1.1.0]: https://github.com/morganlowe/BenchBear/releases/tag/v1.1.0
 [1.0.0]: https://github.com/morganlowe/BenchBear/releases/tag/v1.0.0

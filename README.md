@@ -7,7 +7,7 @@ BenchBear pairs a [MkDocs Material](https://squidfunk.github.io/mkdocs-material/
 Everything stays in plain files inside one folder (SQLite DB, JSON snapshot, Markdown tables, and local photos/pinouts), so you can sync your entire workshop between computers using Nextcloud, Syncthing, or any drive.
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-1.2.0-orange)
+![Version](https://img.shields.io/badge/version-1.3.0-orange)
 ![Rust](https://img.shields.io/badge/Rust-2021-informational)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20x64%20%7C%20macOS%20Apple%20Silicon%20%7C%20Arch%20%7C%20Deb%20%7C%20RPM-success)
 
