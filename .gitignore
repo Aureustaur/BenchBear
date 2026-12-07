@@ -33,6 +33,7 @@
 # Keep repository rule files tracked: the machine-wide global excludes include
 # AGENTS.md and .gemini/, which would otherwise hide these from git
 !AGENTS.md
+!CLAUDE.md
 !.gemini/
 !.gemini/rules/
 !.gemini/rules/*
