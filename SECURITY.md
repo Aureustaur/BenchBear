@@ -6,8 +6,8 @@ Only the latest release receives security patches.
 
 | Version | Supported |
 | ------- | --------- |
-| 1.4.x   | Yes       |
-| < 1.4   | No        |
+| 1.5.x   | Yes       |
+| < 1.5   | No        |
 
 ## Reporting a Vulnerability
 
@@ -23,6 +23,7 @@ BenchBear is local-first with no account system, telemetry, or cloud backend. It
 - **URL scraper & image proxy (`src/scrape.rs`, `/api/parts/fetch-url`, `/api/proxy-image`)**: Fetches operator-supplied public `http://` and `https://` URLs with SSRF validation blocking `localhost`, `.localhost`, `.local`, `.internal`, loopback, link-local, RFC 1918/private, CGNAT, and IPv6 ULA ranges, enforcing a `4 MiB` HTML parse cap, `8 MiB` request body cap, and `10 MiB` image size cap.
 - **Thermal printer device writes (`src/barcodes/phomemo.rs`, `/api/printers/phomemo/print`)**: Validates device paths strictly against `/dev/usb/lp*`, `/dev/rfcomm*`, `/dev/ttyACM*`, `/dev/ttyUSB*`, `/dev/cu.*`, `/dev/tty.*`, and Windows `COM1..=COM256`.
 - **Local storage, snapshots & exports (`data/`)**: SQLite database (`data/inventory.db`), atomic `snapshot.json` import/export, local image paths under `data/images/`, and generated Markdown/CSV/JSON exports.
+- **Project folder management, file serving & PDF export (`sync_api.py`, `wiki_pdf.py`)**: `GET /folders/list` lists directory names (never file contents) so the Settings **Browse...** picker can choose project folders; `POST /folders` writes only the `projects_dirs` keys in `wiki.toml`; `GET /files/...` and `GET /export-pdf` resolve paths with `realpath` containment inside the configured project folders and the wiki `docs/` directory, blocking traversal.
 - **MCP stdio & optional network endpoints**: The 18-tool stdio MCP server (`benchbear mcp`), optional local Ollama endpoint (`127.0.0.1:11434`), and on-demand GitHub Releases update check (`GET /api/updates/check`, `benchbear check-update`) which sends no inventory or project data.
 
 ### Triage Expectations

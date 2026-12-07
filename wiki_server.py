@@ -22,7 +22,7 @@ WIKI_DIR = os.path.dirname(os.path.abspath(__file__))
 if WIKI_DIR not in sys.path:
     sys.path.insert(0, WIKI_DIR)
 
-from wiki_config import load_wiki_config, ensure_workspace_ready
+from wiki_config import load_wiki_config, ensure_workspace_ready, resolve_project_path
 
 
 def find_mkdocs_cmd():
@@ -182,7 +182,7 @@ def build_command(args):
     """Synthesizes project documentation using local Ollama models."""
     from build_wiki import build_doc_for_project, sync_catalog
     cfg = load_wiki_config()
-    projects_dir = cfg.get("projects_dir") or os.environ.get("PROJECTS_DIR") or os.path.expanduser("~/Projects")
+    projects_dirs = cfg.get("projects_dirs") or [cfg["projects_dir"]]
     model = args.model or cfg.get("ollama_model", "qwen2.5-coder:7b")
     ollama_url = args.ollama_url or cfg.get("ollama_url", "http://127.0.0.1:11434")
 
@@ -191,13 +191,16 @@ def build_command(args):
         return 1
 
     if args.project:
+        resolved = resolve_project_path(args.project, projects_dirs)
+        parent_dir = os.path.dirname(resolved) if resolved else projects_dirs[0]
         ok = build_doc_for_project(
             args.project,
-            projects_dir,
+            parent_dir,
             model=model,
             ollama_url=ollama_url,
             overwrite=not args.no_overwrite,
             dry_run=args.dry_run,
+            explicit_project_path=resolved,
         )
         if ok and not args.dry_run:
             sync_catalog()

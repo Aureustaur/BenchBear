@@ -2,6 +2,51 @@
 
 All notable changes to BenchBear are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.5.0] - 2026-12-06
+
+### Added
+
+- **Multiple Wiki Project Folders (`wiki_config.py`, `make_wiki.py`, `sync_api.py`, `build_wiki.py`, `inspect_projects.py`, `rebuild_accurate_docs.py`, `config.example.toml`)**:
+  - Added `projects_dirs = [...]` (plus a `PROJECTS_DIRS` environment override) so BenchBear indexes projects from any number of folders, with `realpath` de-duplication and automatic disambiguation of identically named projects across roots. The legacy single `projects_dir` key keeps working.
+  - Added `GET /folders`, `GET /folders/suggest`, `GET /folders/list`, and `POST /folders` (`add` / `remove`, with automatic catalog rescan) to the Sync API, plus multi-root file serving with traversal protection.
+- **Settings: Wiki Project Folders Manager (`docs/settings.md`, `docs/extra.js`, `docs/extra.css`)**:
+  - Added a **Wiki Project Folders** card listing each folder with its project count, a clearly labeled red **Remove** button on every row, path autocomplete, and a **Browse...** button that opens a cross-platform in-browser folder picker (Home, drive and mount shortcuts, **Up**, **Show hidden**, **Use Path**, and **Add This Folder**). The picker works the same on Linux, macOS, Windows, headless `systemd` services, and Kodiak.
+  - Explorer cards show a small source-folder badge when more than one folder is configured.
+- **Project Article PDF Export & Print (`wiki_pdf.py`, `sync_api.py`, `docs/extra.js`, `docs/extra.css`)**:
+  - Added `wiki_pdf.py`, a zero-dependency pure-Python PDF renderer, and `GET /export-pdf?slug=...` with `realpath` containment.
+  - Added **Export PDF** and **Print** buttons under the title of every project summary page, **Export PDF** in Quick Peek, and a clean `@media print` layout.
+- **Database & Storage Sizes in Stats (`src/web.rs`, `docs/settings.md`, `docs/extra.js`)**:
+  - Extended `/api/health` with a `storage` block (database size including `-wal` / `-shm`, part media size and count, snapshot, audit log, total data directory, and wiki docs size) and added **Database Size** and **Part Media** tiles plus **Storage Breakdown** and **Wiki Docs Size** rows to Settings.
+- **41-Category Parts Taxonomy (`src/db.rs`, `src/scrape.rs`, `src/export.rs`, `src/web.rs`, `src/main.rs`, `src/ui_page.html`, `docs/extra.js`, `make_wiki.py`)**:
+  - Replaced the 5 default categories with 41 canonical categories (including `MCU`, `Sensors`, `Displays`, `BMS`, `Motor Drivers`, `Relays & SSRs`, `RF & Wireless`, `3D Printer Parts`, and `Completed Projects`), each with a unique 3-letter SKU prefix and a readable display name.
+  - Added an `app_meta` table and a one-time automatic category rescan on upgrade that reclassifies legacy parts while preserving manual and custom categories, and generated a wiki inventory page for every category, sorted alphabetically in the sidebar.
+- **Quick Thermal Print Dialog & Label Styles (`src/barcodes/labels.rs`, `src/mcp.rs`, `src/ui_page.html`)**:
+  - Added **Print Label** and **Print Barcode** buttons on every inventory row and in Part Details, opening a compact `#quickPrintDialog` with live SVG preview, style switcher (`Part Label`, `Barcode`, `QR`, `Combo`), Phomemo M110 roll presets (default `m110_40x30`), direct Phomemo print, system print, and **Open in Label Studio**.
+  - Added `TextOnly` and `BarcodeOnly` label styles and fixed Code 128 caption centering.
+- **Pinout View / Part View Toggle (`src/ui_page.html`, `docs/extra.js`)**:
+  - Added a toggle button to image lightboxes when a part has both a photo and a pinout diagram.
+
+### Changed
+
+- **Inventory Table Layout (`src/ui_page.html`)**:
+  - Moved the part photo (or a `No Photo` placeholder) to a `76x76px` far-left **Item** column with the SKU and category stacked below, and stacked row actions into two rows (`Pinout`, `Edit`, delete on top; `Print Label`, `Print Barcode` below).
+- **Status Colors (`src/ui_page.html`, `docs/extra.css`)**:
+  - The delete button is always red, all low-stock indicators use amber instead of red, and the **Clear** filter button is highlighted in amber while a category filter is active.
+- **Single-Row Header & Compact Settings Layout (`docs/extra.css`, `docs/extra.js`, `docs/settings.md`, `mkdocs.example.yml`)**:
+  - Moved the Project Explorer, Inventory & Parts, and Settings buttons into the main header row between the BenchBear title and Search, and collapsed the top-level navigation to those three entries.
+  - Stacked **Scans, Sync & Maintenance** under a compact **Startup & Updates** card in Settings.
+- **Live Folder Configuration (`wiki.sh`, `wiki_config.py`)**:
+  - `wiki.sh` no longer exports `PROJECTS_DIR`, so folder changes made in Settings take effect without a restart.
+- **Code Quality (`src/`)**:
+  - Applied `cargo fmt` across the crate and resolved all `cargo clippy -D warnings` findings.
+
+### Fixed
+
+- **Hidden `.versions` Page 404 (`make_wiki.py`)**:
+  - Dotfiles in `docs/` are no longer indexed as project pages.
+- **Release Packages Missing PDF Renderer (`.github/workflows/release.yml`, `packaging/`)**:
+  - Added `wiki_pdf.py` to the Linux, macOS, Windows, and Arch release packages.
+
 ## [1.4.0] - 2026-12-06
 
 ### Added
@@ -128,6 +173,7 @@ First stable release.
 
 - Pre-release snapshot published while the project was being separated from Kodiak.
 
+[1.5.0]: https://github.com/morganlowe/BenchBear/releases/tag/v1.5.0
 [1.4.0]: https://github.com/morganlowe/BenchBear/releases/tag/v1.4.0
 [1.3.0]: https://github.com/morganlowe/BenchBear/releases/tag/v1.3.0
 [1.2.0]: https://github.com/morganlowe/BenchBear/releases/tag/v1.2.0

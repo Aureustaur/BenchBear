@@ -90,6 +90,9 @@ hide:
       <h2 id="modal-project-title" class="wiki-modal__title" tabindex="-1">Project Preview</h2>
     </div>
     <div class="wiki-modal__actions">
+      <a id="modal-export-pdf" href="#" class="explorer-btn explorer-btn--ghost" download title="Download this project summary as a PDF">
+        Export PDF
+      </a>
       <button type="button" id="modal-tune-btn" class="explorer-btn explorer-btn--ghost" aria-expanded="false" title="Fix or tune this project's description, title, or category">
         Tune / Edit
       </button>

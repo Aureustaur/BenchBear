@@ -15,7 +15,7 @@ copy_runtime_tree() {
     local dest="$1"
     mkdir -p "$dest/docs" "$dest/projects" "$dest/configs" "$dest/inventory"
     install -m755 wiki.sh "$dest/wiki.sh"
-    install -m644 wiki_server.py wiki_config.py sync_api.py make_wiki.py build_wiki.py \
+    install -m644 wiki_server.py wiki_config.py sync_api.py wiki_pdf.py make_wiki.py build_wiki.py \
                  rebuild_accurate_docs.py inspect_projects.py config.example.toml \
                  mkdocs.example.yml README.md LICENSE "$dest/"
     cp -r configs/* "$dest/configs/"
@@ -113,7 +113,7 @@ install -dm755 %{buildroot}/usr/share/benchbear/docs \
                %{buildroot}/usr/share/benchbear/configs
 echo "%{version}" > %{buildroot}/usr/share/benchbear/.version
 install -m755 wiki.sh %{buildroot}/usr/share/benchbear/wiki.sh
-install -m644 wiki_server.py wiki_config.py sync_api.py make_wiki.py build_wiki.py \
+install -m644 wiki_server.py wiki_config.py sync_api.py wiki_pdf.py make_wiki.py build_wiki.py \
              rebuild_accurate_docs.py inspect_projects.py config.example.toml \
              mkdocs.example.yml README.md LICENSE %{buildroot}/usr/share/benchbear/
 cp -r configs/* %{buildroot}/usr/share/benchbear/configs/

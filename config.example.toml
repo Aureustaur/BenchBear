@@ -4,7 +4,10 @@
 
 site_name = "BenchBear"
 
-# Directory where your local project repositories and hardware builds are stored.
+# Directories where your local project repositories and hardware builds are stored.
+# Configure one or multiple folders (also configurable live in BenchBear -> Settings):
+projects_dirs = ["~/Projects"]
+# projects_dirs = ["~/Projects", "~/Nextcloud/Projects", "/mnt/workbench/Hardware"]
 projects_dir = "~/Projects"
 
 # Portable data directory for SQLite inventory DB, snapshot JSON, and audit logs.

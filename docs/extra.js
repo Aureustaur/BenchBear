@@ -82,32 +82,96 @@
   };
   applyTheme(getSavedTheme());
 
-  function enhanceSettingsTab() {
+  function makeTabIcon(pathMarkup) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "bb-tab-icon");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML = pathMarkup;
+    return svg;
+  }
+
+  function enhanceTopNavButtons() {
+    const headerInner = document.querySelector(".md-header__inner");
     const links = Array.from(document.querySelectorAll(".md-tabs__list a.md-tabs__link"));
-    for (const a of links) {
-      const href = a.getAttribute("href") || "";
-      const txt = a.textContent.trim();
-      if (txt === "Settings" || /(?:^|\/)settings(?:\/index\.html|\/)?$/i.test(href)) {
-        const li = a.closest(".md-tabs__item");
-        if (li) li.classList.add("bb-settings-tab");
-        a.classList.add("bb-settings-link");
-        a.setAttribute("title", "Settings");
-        if (!a.querySelector(".bb-gear-icon")) {
-          const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-          svg.setAttribute("class", "bb-gear-icon");
-          svg.setAttribute("viewBox", "0 0 24 24");
-          svg.setAttribute("fill", "none");
-          svg.setAttribute("stroke", "currentColor");
-          svg.setAttribute("stroke-width", "2");
-          svg.setAttribute("stroke-linecap", "round");
-          svg.setAttribute("stroke-linejoin", "round");
-          svg.setAttribute("aria-hidden", "true");
-          svg.innerHTML =
-            '<circle cx="12" cy="12" r="3"></circle>' +
-            '<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>';
-          a.prepend(svg);
-        }
+    if (!headerInner || !links.length) return;
+
+    let nav = headerInner.querySelector(".bb-header-nav");
+    if (!nav) {
+      nav = document.createElement("nav");
+      nav.className = "bb-header-nav";
+      nav.setAttribute("aria-label", "Primary navigation");
+      const searchEl = headerInner.querySelector(".md-search");
+      if (searchEl) {
+        headerInner.insertBefore(nav, searchEl);
+      } else {
+        headerInner.appendChild(nav);
       }
+    }
+    nav.innerHTML = "";
+
+    for (const srcLink of links) {
+      const href = srcLink.getAttribute("href") || "#";
+      const txt = srcLink.textContent.trim();
+      const srcLi = srcLink.closest(".md-tabs__item");
+      const isActive = Boolean(
+        srcLi?.classList.contains("md-tabs__item--active") ||
+          srcLink.classList.contains("md-tabs__link--active")
+      );
+
+      const btn = document.createElement("a");
+      btn.className = "bb-header-nav__btn";
+      if (isActive) {
+        btn.classList.add("is-active");
+        btn.setAttribute("aria-current", "page");
+      }
+      btn.setAttribute("href", href);
+      btn.setAttribute("title", txt);
+
+      let icon = null;
+      if (txt === "Settings" || /(?:^|\/)settings(?:\/index\.html|\/)?$/i.test(href)) {
+        btn.classList.add("bb-settings-link");
+        icon = makeTabIcon(
+          '<circle cx="12" cy="12" r="3"></circle>' +
+            '<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>'
+        );
+        icon.classList.add("bb-gear-icon");
+      } else if (
+        txt === "Project Explorer" ||
+        txt === "Explorer" ||
+        href === "." ||
+        href === "./" ||
+        href === "index.html" ||
+        /(?:^|\/)index\.html$/i.test(href)
+      ) {
+        icon = makeTabIcon(
+          '<rect x="3" y="3" width="7" height="7" rx="1"></rect>' +
+            '<rect x="14" y="3" width="7" height="7" rx="1"></rect>' +
+            '<rect x="14" y="14" width="7" height="7" rx="1"></rect>' +
+            '<rect x="3" y="14" width="7" height="7" rx="1"></rect>'
+        );
+      } else if (
+        txt.startsWith("Inventory") ||
+        href.includes("inventory-hub") ||
+        href.includes("inventory/")
+      ) {
+        icon = makeTabIcon(
+          '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>' +
+            '<polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>' +
+            '<line x1="12" y1="22.08" x2="12" y2="12"></line>'
+        );
+      }
+
+      if (icon) btn.appendChild(icon);
+      const label = document.createElement("span");
+      label.textContent = txt;
+      btn.appendChild(label);
+      nav.appendChild(btn);
     }
   }
 
@@ -207,10 +271,73 @@
     });
   }
 
+  function enhanceProjectArticleActions() {
+    if (
+      document.getElementById("wiki-explorer-app") ||
+      document.getElementById("bb-settings-app") ||
+      document.getElementById("inventory-hub-frame") ||
+      document.getElementById("bb-project-export-bar")
+    ) {
+      return;
+    }
+    const path = (window.location.pathname || "/").toLowerCase();
+    if (
+      path === "/" ||
+      path === "/index.html" ||
+      path.includes("/inventory/") ||
+      path.includes("/projects/")
+    ) {
+      return;
+    }
+
+    const article = document.querySelector("article.md-content__inner");
+    const h1 = article?.querySelector("h1");
+    if (!article || !h1) return;
+
+    const rawSegs = (window.location.pathname || "").split("/").filter(Boolean);
+    const cleaned = rawSegs.filter((s) => s.toLowerCase() !== "index.html");
+    let slug = cleaned.length ? cleaned[cleaned.length - 1] : "";
+    if (slug.toLowerCase().endsWith(".html")) slug = slug.slice(0, -5);
+    if (!slug) return;
+
+    const host = window.location.hostname || "127.0.0.1";
+    const pdfHref = `http://${host}:8765/export-pdf?slug=${encodeURIComponent(slug)}`;
+
+    const bar = document.createElement("div");
+    bar.id = "bb-project-export-bar";
+    bar.className = "bb-project-actions";
+
+    const pdfLink = document.createElement("a");
+    pdfLink.className = "explorer-btn explorer-btn--accent";
+    pdfLink.href = pdfHref;
+    pdfLink.setAttribute("download", `${slug}.pdf`);
+    pdfLink.title = "Download this project summary article as a PDF";
+    const icon = makeTabIcon(
+      '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>' +
+        '<polyline points="14 2 14 8 20 8"></polyline>' +
+        '<path d="M12 18v-6"></path>' +
+        '<path d="M9.5 15.5 12 18l2.5-2.5"></path>'
+    );
+    const pdfTxt = document.createElement("span");
+    pdfTxt.textContent = "Export PDF";
+    pdfLink.append(icon, pdfTxt);
+
+    const printBtn = document.createElement("button");
+    printBtn.type = "button";
+    printBtn.className = "explorer-btn explorer-btn--ghost";
+    printBtn.textContent = "Print";
+    printBtn.title = "Print this article using browser print dialog";
+    printBtn.addEventListener("click", () => window.print());
+
+    bar.append(pdfLink, printBtn);
+    h1.insertAdjacentElement("afterend", bar);
+  }
+
   async function initExplorer() {
     applyTheme(getSavedTheme());
-    enhanceSettingsTab();
+    enhanceTopNavButtons();
     rewriteFileUrls(document);
+    enhanceProjectArticleActions();
     const app = document.getElementById("wiki-explorer-app");
     if (!app || app.dataset.initialized === "true") return;
     app.dataset.initialized = "true";
@@ -231,6 +358,7 @@
     const modalCategory = document.getElementById("modal-project-category");
     const modalBody = document.getElementById("modal-project-body");
     const modalFullLink = document.getElementById("modal-fullpage-link");
+    const modalExportPdf = document.getElementById("modal-export-pdf");
     const modalRandomBtn = document.getElementById("modal-random-btn");
     const modalTuneBtn = document.getElementById("modal-tune-btn");
     const tuneDrawer = document.getElementById("modal-tune-drawer");
@@ -357,6 +485,9 @@
           return;
         }
 
+        const sourceLabels = new Set(catalog.map((p) => p.source_label).filter(Boolean));
+        const showSourceBadge = sourceLabels.size > 1;
+
         gridEl.innerHTML = filtered
           .map((item) => {
             const tagsHtml = (item.tags || [])
@@ -365,6 +496,11 @@
                   `<button type="button" class="card-tag" data-tag="${escapeHtml(t)}" title="Filter by ${escapeHtml(t)}">${escapeHtml(t)}</button>`
               )
               .join("");
+
+            const sourceHtml =
+              showSourceBadge && item.source_label
+                ? `<span class="bb-source-badge" title="${escapeHtml(item.source_dir || "")}">${escapeHtml(item.source_label)}</span>`
+                : "";
 
             const datesHtml =
               item.modified_date || item.created_date
@@ -385,7 +521,7 @@
             return `
               <article class="project-card" data-url="${escapeHtml(item.url)}">
                 <div class="project-card__header">
-                  <span class="card-category-badge">${escapeHtml(item.category)}</span>
+                  <span class="card-category-badge">${escapeHtml(item.category)}</span>${sourceHtml}
                   <h3 class="project-card__title">
                     <a href="${escapeHtml(item.url)}">${escapeHtml(item.name)}</a>
                   </h3>
@@ -437,6 +573,14 @@
       modalTitle.textContent = item.name;
       modalCategory.textContent = item.category || "Project";
       modalFullLink.href = item.url;
+      if (modalExportPdf) {
+        const rawSlug = (item.file || item.url || item.name || "")
+          .replace(/\.md$/i, "")
+          .replace(/\/+$/g, "")
+          .replace(/^\/+/g, "");
+        modalExportPdf.href = `${apiBase}/export-pdf?slug=${encodeURIComponent(rawSlug)}`;
+        modalExportPdf.setAttribute("download", `${rawSlug || "project"}.pdf`);
+      }
       modalBody.innerHTML = `<div class="modal-loading">Loading <strong>${escapeHtml(item.name)}</strong> via AJAX...</div>`;
 
       if (!dialog.open) {
@@ -821,29 +965,90 @@
   let uiInitialized = false;
   let cachedLocations = [];
   let cachedSuppliers = [];
-  const DEFAULT_BB_CATEGORIES = ["microcontrollers", "sensors-modules", "passives", "connectors", "hardware"];
+  const BB_CATEGORY_LABELS = {
+    "passives": "Passives",
+    "analog-parts": "Analog Parts",
+    "digital-parts": "Digital Parts",
+    "mcu": "MCU",
+    "microcontrollers": "Microcontrollers",
+    "prototyping-and-pcbs": "Prototyping & PCBs",
+    "single-board-computers": "Single Board Computers",
+    "computers": "Computers",
+    "storage-and-memory": "Storage & Memory",
+    "rf-and-wireless": "RF & Wireless",
+    "networking": "Networking",
+    "sensors": "Sensors",
+    "sensors-modules": "Sensors & Modules",
+    "optics-and-cameras": "Optics & Cameras",
+    "displays": "Displays",
+    "leds": "LEDs",
+    "audio-devices": "Audio Devices",
+    "input-devices": "Input Devices",
+    "stand-alone-modules": "Stand Alone Modules",
+    "power-modules": "Power Modules",
+    "power-supplies": "Power Supplies",
+    "batteries": "Batteries",
+    "bms": "BMS",
+    "switches": "Switches",
+    "buttons": "Buttons",
+    "relays-and-switching": "Relays & SSRs",
+    "fans": "Fans",
+    "thermal-and-cooling": "Thermal & Cooling",
+    "motors": "Motors",
+    "motor-drivers": "Motor Drivers",
+    "mechanical-and-motion": "Mechanical & Motion",
+    "3d-printer-parts": "3D Printer Parts",
+    "filament-and-resin": "Filament & Resin",
+    "enclosures-and-cases": "Enclosures & Cases",
+    "hardware": "Hardware",
+    "connectors": "Connectors",
+    "wires": "Wires",
+    "cables": "Cables",
+    "soldering-supplies": "Soldering Supplies",
+    "adhesives-and-consumables": "Adhesives & Consumables",
+    "tools": "Tools",
+    "test-and-measurement": "Test & Measurement",
+    "completed-projects": "Completed Projects"
+  };
+  const DEFAULT_BB_CATEGORIES = Object.keys(BB_CATEGORY_LABELS).filter(
+    (k) => k !== "microcontrollers" && k !== "sensors-modules"
+  );
   const customBbCategories = new Set();
-  let prevBbCategory = "microcontrollers";
+  let prevBbCategory = "mcu";
 
   function normalizeBbCatSlug(raw) {
     return String(raw || "")
       .trim()
       .replace(/\.md$/i, "")
       .toLowerCase()
+      .replace(/&/g, "-and-")
       .replace(/[\s_]+/g, "-")
       .replace(/-+/g, "-")
       .replace(/^-+|-+$/g, "");
+  }
+
+  function formatBbCatLabel(slug) {
+    const norm = normalizeBbCatSlug(slug);
+    if (BB_CATEGORY_LABELS[norm]) return BB_CATEGORY_LABELS[norm];
+    if (!norm) return "";
+    return norm
+      .split("-")
+      .filter(Boolean)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(" ");
   }
 
   function populateBbCategorySelect(selectedVal) {
     const sel = document.getElementById("bb-pf-cat");
     if (!sel) return;
     const set = new Set([...DEFAULT_BB_CATEGORIES, ...customBbCategories]);
-    const cats = [...set].sort();
+    const cats = [...set].sort((a, b) =>
+      formatBbCatLabel(a).localeCompare(formatBbCatLabel(b), undefined, { sensitivity: "base" })
+    );
     sel.innerHTML =
-      cats.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("") +
+      cats.map((c) => `<option value="${esc(c)}">${esc(formatBbCatLabel(c))}</option>`).join("") +
       `<option value="__new__">+ Add new category...</option>`;
-    const target = normalizeBbCatSlug(selectedVal) || prevBbCategory || "microcontrollers";
+    const target = normalizeBbCatSlug(selectedVal) || prevBbCategory || "mcu";
     if (!set.has(target)) {
       customBbCategories.add(target);
       return populateBbCategorySelect(target);
@@ -920,12 +1125,44 @@
     galleryImages: [],
   };
 
-  function openBbLightbox(src, title) {
-    ensureModals();
-    if (!src) return;
+  const bbLightboxState = { mode: "part", partSrc: "", partTitle: "", pinoutSrc: "", pinoutTitle: "" };
+
+  function applyBbLightboxView() {
+    const isPinout = bbLightboxState.mode === "pinout";
+    const src = isPinout ? bbLightboxState.pinoutSrc : bbLightboxState.partSrc;
+    const title = isPinout ? bbLightboxState.pinoutTitle : bbLightboxState.partTitle;
     document.getElementById("bb-lb-title").textContent = title || "Image Preview";
     document.getElementById("bb-lb-img").src = src;
     document.getElementById("bb-lb-open").href = src;
+    const btn = document.getElementById("bb-lb-switch");
+    if (btn) {
+      btn.style.display = "inline-flex";
+      btn.textContent = isPinout ? "Part View" : "Pinout View";
+    }
+  }
+
+  function openBbLightbox(src, title, pair = null) {
+    ensureModals();
+    if (!src) return;
+    bbLightboxState.partSrc = "";
+    bbLightboxState.partTitle = "";
+    bbLightboxState.pinoutSrc = "";
+    bbLightboxState.pinoutTitle = "";
+    const btn = document.getElementById("bb-lb-switch");
+
+    if (pair && pair.partSrc && pair.pinoutSrc) {
+      bbLightboxState.partSrc = pair.partSrc;
+      bbLightboxState.partTitle = pair.partTitle || title;
+      bbLightboxState.pinoutSrc = pair.pinoutSrc;
+      bbLightboxState.pinoutTitle = pair.pinoutTitle || title;
+      bbLightboxState.mode = pair.mode === "pinout" ? "pinout" : "part";
+      applyBbLightboxView();
+    } else {
+      document.getElementById("bb-lb-title").textContent = title || "Image Preview";
+      document.getElementById("bb-lb-img").src = src;
+      document.getElementById("bb-lb-open").href = src;
+      if (btn) btn.style.display = "none";
+    }
     document.getElementById("bb-img-lightbox").showModal();
   }
 
@@ -1196,6 +1433,7 @@
           <img id="bb-lb-img" alt="Preview" />
         </div>
         <div class="bb-modal__footer">
+          <button type="button" id="bb-lb-switch" class="bb-btn" style="margin-right:auto;display:none">Pinout View</button>
           <a id="bb-lb-open" class="bb-btn" target="_blank" rel="noopener">Open Full Image</a>
           <button type="button" class="bb-btn bb-btn--primary" onclick="document.getElementById('bb-img-lightbox').close()">Close</button>
         </div>
@@ -1221,6 +1459,11 @@
     `;
     document.body.appendChild(wrap);
     document.getElementById("bb-update-recheck").addEventListener("click", () => openUpdateModal(true));
+    document.getElementById("bb-lb-switch").addEventListener("click", () => {
+      if (!bbLightboxState.partSrc || !bbLightboxState.pinoutSrc) return;
+      bbLightboxState.mode = bbLightboxState.mode === "pinout" ? "part" : "pinout";
+      applyBbLightboxView();
+    });
 
     document.getElementById("bb-pf-part-file").addEventListener("change", (e) => {
       const f = e.target.files && e.target.files[0];
@@ -1604,7 +1847,7 @@
     document.getElementById("bb-pf-sku").value = p ? p.sku : "";
     document.getElementById("bb-pf-sku").readOnly = !!p;
     document.getElementById("bb-pf-cat-new-row").style.display = "none";
-    populateBbCategorySelect(p ? p.category : (defaultCat || "microcontrollers"));
+    populateBbCategorySelect(p ? p.category : (defaultCat || "mcu"));
     document.getElementById("bb-pf-name").value = p ? p.name : "";
     document.getElementById("bb-pf-spec").value = p ? p.spec : "";
     document.getElementById("bb-pf-pkg").value = p ? p.package : "";
@@ -1777,11 +2020,11 @@
       const mediaCards = [];
       if (p.image_path) {
         const src = `${invApi}/api/images/${encodeURIComponent(p.image_path)}`;
-        mediaCards.push(`<div class="bb-detail-card"><div class="bb-detail-card__k">Part Photo</div><img src="${esc(src)}" alt="${esc(p.name)}" data-zoom="${esc(src)}" data-zoom-title="${esc(p.sku + ' — ' + p.name)}" /></div>`);
+        mediaCards.push(`<div class="bb-detail-card"><div class="bb-detail-card__k">Part Photo</div><img src="${esc(src)}" alt="${esc(p.name)}" data-zoom="${esc(src)}" data-zoom-title="${esc(p.sku + ' — ' + p.name)}" data-zoom-mode="part" /></div>`);
       }
       if (p.pinout_image_path) {
         const src = `${invApi}/api/images/${encodeURIComponent(p.pinout_image_path)}`;
-        mediaCards.push(`<div class="bb-detail-card"><div class="bb-detail-card__k">Pinout / Wiring Diagram</div><img src="${esc(src)}" alt="Pinout" data-zoom="${esc(src)}" data-zoom-title="${esc(p.sku + ' — Pinout / Wiring Diagram')}" /></div>`);
+        mediaCards.push(`<div class="bb-detail-card"><div class="bb-detail-card__k">Pinout / Wiring Diagram</div><img src="${esc(src)}" alt="Pinout" data-zoom="${esc(src)}" data-zoom-title="${esc(p.sku + ' — Pinout / Wiring Diagram')}" data-zoom-mode="pinout" /></div>`);
       }
       const mediaHtml = mediaCards.length ? `<div class="bb-detail-media">${mediaCards.join("")}</div>` : "";
       const supInfo = [p.primary_supplier_name, p.supplier_sku ? `SKU: ${p.supplier_sku}` : "", p.mpn ? `MPN: ${p.mpn}` : ""].filter(Boolean).join(" | ") || "-";
@@ -1794,7 +2037,7 @@
       body.innerHTML = `
         ${mediaHtml}
         <div class="bb-detail-grid">
-          <div class="bb-detail-kv"><div class="bb-detail-kv__k">SKU / Category</div><div class="bb-detail-kv__v">${esc(p.sku)} (${esc(p.category)})</div></div>
+          <div class="bb-detail-kv"><div class="bb-detail-kv__k">SKU / Category</div><div class="bb-detail-kv__v">${esc(p.sku)} (${esc(formatBbCatLabel(p.category))})</div></div>
           <div class="bb-detail-kv"><div class="bb-detail-kv__k">Spec</div><div class="bb-detail-kv__v">${esc(p.spec || "-")}</div></div>
           <div class="bb-detail-kv"><div class="bb-detail-kv__k">Package</div><div class="bb-detail-kv__v">${esc(p.package || "-")}</div></div>
           <div class="bb-detail-kv"><div class="bb-detail-kv__k">Stock / Min</div><div class="bb-detail-kv__v">${p.qty} / ${p.min_qty}</div></div>
@@ -1807,8 +2050,20 @@
         ${descHtml}
         ${notesHtml}
       `;
+      const detailPair = p.image_path && p.pinout_image_path ? {
+        partSrc: `${invApi}/api/images/${encodeURIComponent(p.image_path)}`,
+        partTitle: `${p.sku} — ${p.name}`,
+        pinoutSrc: `${invApi}/api/images/${encodeURIComponent(p.pinout_image_path)}`,
+        pinoutTitle: `${p.sku} — Pinout / Wiring Diagram`
+      } : null;
       body.querySelectorAll("img[data-zoom]").forEach((img) => {
-        img.addEventListener("click", () => openBbLightbox(img.dataset.zoom, img.dataset.zoomTitle));
+        img.addEventListener("click", () =>
+          openBbLightbox(
+            img.dataset.zoom,
+            img.dataset.zoomTitle,
+            detailPair ? { ...detailPair, mode: img.dataset.zoomMode || "part" } : null
+          )
+        );
       });
       footer.innerHTML = `
         <a class="bb-btn" target="_blank" rel="noopener" href="${invApi}/api/labels/part/${encodeURIComponent(p.sku)}.pdf?barcode=combo&preset=2x1">Print Label</a>
@@ -1853,6 +2108,12 @@
           const partMeta = partsBySku[sku];
           cells[0].innerHTML = `<span class="bb-part-link">${esc(sku)}</span>`;
           cells[0].querySelector(".bb-part-link")?.addEventListener("click", () => openPartDetailModal(sku, defaultCat));
+          const tablePair = partMeta && partMeta.image_path && partMeta.pinout_image_path ? {
+            partSrc: `${invApi}/api/images/${encodeURIComponent(partMeta.image_path)}`,
+            partTitle: `${sku} — ${partMeta.name || "Part Photo"}`,
+            pinoutSrc: `${invApi}/api/images/${encodeURIComponent(partMeta.pinout_image_path)}`,
+            pinoutTitle: `${sku} — Pinout / Wiring Diagram`
+          } : null;
           if (nameIdx !== -1 && cells[nameIdx]) {
             const existingText = cells[nameIdx].innerHTML;
             const thumb = partMeta && partMeta.image_path
@@ -1861,7 +2122,11 @@
             cells[nameIdx].innerHTML = `<span class="bb-part-name-wrap">${thumb}<span class="bb-part-link">${existingText}</span></span>`;
             cells[nameIdx].querySelector(".bb-part-thumb")?.addEventListener("click", (e) => {
               e.stopPropagation();
-              openBbLightbox(`${invApi}/api/images/${encodeURIComponent(partMeta.image_path)}`, `${sku} — ${partMeta.name || "Part Photo"}`);
+              openBbLightbox(
+                `${invApi}/api/images/${encodeURIComponent(partMeta.image_path)}`,
+                `${sku} — ${partMeta.name || "Part Photo"}`,
+                tablePair ? { ...tablePair, mode: "part" } : null
+              );
             });
             cells[nameIdx].querySelector(".bb-part-link")?.addEventListener("click", () => openPartDetailModal(sku, defaultCat));
           }
@@ -1877,7 +2142,11 @@
             <a class="bb-btn bb-btn--sm" target="_blank" rel="noopener" href="${invApi}/api/labels/part/${encodeURIComponent(sku)}.pdf?barcode=combo&preset=2x1">Label</a>
           </span>`;
           td.querySelector('[data-op="pinout"]')?.addEventListener("click", () => {
-            openBbLightbox(`${invApi}/api/images/${encodeURIComponent(partMeta.pinout_image_path)}`, `${sku} — Pinout / Wiring Diagram`);
+            openBbLightbox(
+              `${invApi}/api/images/${encodeURIComponent(partMeta.pinout_image_path)}`,
+              `${sku} — Pinout / Wiring Diagram`,
+              tablePair ? { ...tablePair, mode: "pinout" } : null
+            );
           });
           td.querySelector('[data-op="dec"]').addEventListener("click", async () => {
             try {
@@ -1968,8 +2237,8 @@
     if (!article || !h1) return;
 
     const segs = path.split("/").filter(Boolean);
-    const lastSeg = segs[segs.length - 1] || "microcontrollers";
-    const defaultCat = ["valuation", "locations", "suppliers"].includes(lastSeg) ? "microcontrollers" : lastSeg;
+    const lastSeg = segs[segs.length - 1] || "mcu";
+    const defaultCat = ["valuation", "locations", "suppliers"].includes(lastSeg) ? "mcu" : lastSeg;
     const hubHref = isInvPage ? "../../inventory-hub/" : "../../inventory-hub/";
 
     let barHost = document.getElementById("bb-page-action-bar");
@@ -2064,6 +2333,27 @@
     const auditBtn = document.getElementById("bb-act-audit");
     const aiBuildBtn = document.getElementById("bb-act-ai-build");
     const logEl = document.getElementById("bb-settings-log");
+    const foldersListEl = document.getElementById("bb-folders-list");
+    const foldersCountEl = document.getElementById("bb-folders-count");
+    const configFileEl = document.getElementById("bb-config-file");
+    const folderAddForm = document.getElementById("bb-folder-add-form");
+    const folderInput = document.getElementById("bb-folder-input");
+    const folderSuggestionsEl = document.getElementById("bb-folder-suggestions");
+    const folderBrowseBtn = document.getElementById("bb-folder-browse-btn");
+    const folderAddBtn = document.getElementById("bb-folder-add-btn");
+    const fbDialog = document.getElementById("bb-folder-browser-dialog");
+    const fbClose = document.getElementById("bb-fb-close");
+    const fbCancel = document.getElementById("bb-fb-cancel");
+    const fbShortcuts = document.getElementById("bb-fb-shortcuts");
+    const fbNavForm = document.getElementById("bb-fb-nav-form");
+    const fbUp = document.getElementById("bb-fb-up");
+    const fbPath = document.getElementById("bb-fb-path");
+    const fbInfo = document.getElementById("bb-fb-info");
+    const fbShowHidden = document.getElementById("bb-fb-show-hidden");
+    const fbError = document.getElementById("bb-fb-error");
+    const fbList = document.getElementById("bb-fb-list");
+    const fbUse = document.getElementById("bb-fb-use");
+    const fbAdd = document.getElementById("bb-fb-add");
 
     const dlMd = document.getElementById("bb-dl-md");
     const dlCsv = document.getElementById("bb-dl-csv");
@@ -2104,6 +2394,20 @@
       if (el) el.textContent = val;
     }
 
+    function formatBytes(bytes) {
+      const b = Number(bytes);
+      if (!Number.isFinite(b) || b < 0) return "-";
+      if (b < 1024) return `${Math.round(b)} B`;
+      const units = ["KB", "MB", "GB", "TB"];
+      let val = b / 1024;
+      let idx = 0;
+      while (val >= 1024 && idx < units.length - 1) {
+        val /= 1024;
+        idx += 1;
+      }
+      return `${val >= 100 ? val.toFixed(0) : val >= 10 ? val.toFixed(1) : val.toFixed(2)} ${units[idx]}`;
+    }
+
     async function fetchJson(url, opts) {
       const res = await fetch(url, opts);
       const data = await res.json().catch(() => ({}));
@@ -2134,15 +2438,77 @@
       }
     }
 
+    function renderFolders(data) {
+      if (!foldersListEl) return;
+      const folders = Array.isArray(data?.folders) ? data.folders : [];
+      if (configFileEl && data?.config_file) {
+        configFileEl.textContent = data.config_file;
+      }
+      if (foldersCountEl) {
+        foldersCountEl.textContent = `${folders.length} ${folders.length === 1 ? "folder" : "folders"}`;
+      }
+      if (!folders.length) {
+        foldersListEl.innerHTML = `<div class="bb-setting-desc">No project folders configured. Click Browse... or enter a folder path below to add one.</div>`;
+        return;
+      }
+      foldersListEl.innerHTML = "";
+      for (const f of folders) {
+        const row = document.createElement("div");
+        row.className = "bb-folder-item";
+
+        const pathEl = document.createElement("div");
+        pathEl.className = "bb-folder-path";
+        pathEl.textContent = f.path;
+
+        const metaEl = document.createElement("div");
+        metaEl.className = "bb-folder-meta";
+
+        const badge = document.createElement("span");
+        badge.className = `bb-settings-badge ${f.exists ? "is-ok" : "is-warn"}`;
+        badge.textContent = f.exists
+          ? `${f.project_count} ${f.project_count === 1 ? "project" : "projects"}`
+          : "Not found";
+
+        const remBtn = document.createElement("button");
+        remBtn.type = "button";
+        remBtn.className = "bb-folder-remove";
+        remBtn.textContent = "Remove";
+        remBtn.title = `Remove ${f.path}`;
+        remBtn.setAttribute("aria-label", `Remove ${f.path}`);
+        remBtn.addEventListener("click", async () => {
+          remBtn.disabled = true;
+          appendLog(logEl, `Removing folder ${f.path} and rebuilding catalog...`);
+          try {
+            const res = await fetchJson(`${syncBase}/folders`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "remove", path: f.path, rescan: true }),
+            });
+            renderFolders(res);
+            await refreshStats();
+            appendLog(logEl, `Removed ${f.path}. Indexed ${res.projects_count ?? "-"} project(s).`);
+          } catch (err) {
+            appendLog(logEl, `Failed to remove folder: ${err.message}`);
+            remBtn.disabled = false;
+          }
+        });
+
+        metaEl.append(badge, remBtn);
+        row.append(pathEl, metaEl);
+        foldersListEl.appendChild(row);
+      }
+    }
+
     async function refreshStats() {
       if (refreshBtn) refreshBtn.disabled = true;
       try {
-        const [catRes, healthRes, valRes, syncHealthRes, bootRes] = await Promise.allSettled([
+        const [catRes, healthRes, valRes, syncHealthRes, bootRes, foldersRes] = await Promise.allSettled([
           fetchProjectsCatalog(),
           fetchJson(`${invBase}/api/health`, { cache: "no-store" }),
           fetchJson(`${invBase}/api/valuation`, { cache: "no-store" }),
           fetchJson(`${syncBase}/health`, { cache: "no-store" }),
           fetchJson(`${syncBase}/service-status`, { cache: "no-store" }),
+          fetchJson(`${syncBase}/folders`, { cache: "no-store" }),
         ]);
 
         if (catRes.status === "fulfilled" && Array.isArray(catRes.value)) {
@@ -2163,6 +2529,15 @@
           if (h.counts) {
             setText("st-bins", String(h.counts.locations ?? "-"));
             setText("st-boms", String(h.counts.boms ?? "-"));
+          }
+          if (h.storage) {
+            setText("st-db-size", formatBytes(h.storage.db_bytes));
+            setText("st-images-size", formatBytes(h.storage.images_bytes));
+            setText("st-wiki-size", formatBytes(h.storage.wiki_docs_bytes));
+            setText(
+              "st-storage-detail",
+              `DB: ${formatBytes(h.storage.db_bytes)} | Images: ${formatBytes(h.storage.images_bytes)} (${h.storage.images_count ?? 0}) | Snapshot: ${formatBytes(h.storage.snapshot_bytes)} | Audit: ${formatBytes(h.storage.audit_bytes)} | Total Data: ${formatBytes(h.storage.data_dir_bytes)}`
+            );
           }
         } else {
           setText("st-svc-inv", "Offline");
@@ -2189,10 +2564,226 @@
           bootBadge.textContent = "Unavailable";
           bootBadge.classList.remove("is-ok", "is-warn");
         }
+
+        if (foldersRes.status === "fulfilled" && foldersRes.value?.ok) {
+          renderFolders(foldersRes.value);
+        } else if (syncHealthRes.status === "fulfilled" && syncHealthRes.value?.ok) {
+          if (foldersCountEl) foldersCountEl.textContent = "Restart required";
+          if (foldersListEl) {
+            foldersListEl.innerHTML = `<div class="bb-setting-desc">Restart BenchBear to activate the updated folder management API.</div>`;
+          }
+        } else {
+          if (foldersCountEl) foldersCountEl.textContent = "Sync API offline";
+          if (foldersListEl) {
+            foldersListEl.innerHTML = `<div class="bb-setting-desc">Start BenchBear Sync API to view and manage project folders.</div>`;
+          }
+        }
       } finally {
         if (refreshBtn) refreshBtn.disabled = false;
       }
     }
+
+    let suggestTimer = null;
+    folderInput?.addEventListener("input", () => {
+      clearTimeout(suggestTimer);
+      const val = folderInput.value.trim();
+      suggestTimer = setTimeout(async () => {
+        try {
+          const data = await fetchJson(`${syncBase}/folders/suggest?prefix=${encodeURIComponent(val)}`, {
+            cache: "no-store",
+          });
+          if (folderSuggestionsEl && Array.isArray(data?.suggestions)) {
+            folderSuggestionsEl.innerHTML = "";
+            for (const s of data.suggestions) {
+              const opt = document.createElement("option");
+              opt.value = s;
+              folderSuggestionsEl.appendChild(opt);
+            }
+          }
+        } catch (_) {}
+      }, 180);
+    });
+
+    folderAddForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const rawPath = (folderInput?.value || "").trim();
+      if (!rawPath) return;
+      if (folderAddBtn) folderAddBtn.disabled = true;
+      appendLog(logEl, `Adding folder ${rawPath} and scanning projects...`);
+      try {
+        const res = await fetchJson(`${syncBase}/folders`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "add", path: rawPath, rescan: true }),
+        });
+        if (folderInput) folderInput.value = "";
+        renderFolders(res);
+        await refreshStats();
+        appendLog(logEl, `Added ${rawPath}. Indexed ${res.projects_count ?? "-"} project(s).`);
+      } catch (err) {
+        appendLog(logEl, `Failed to add folder: ${err.message}`);
+      } finally {
+        if (folderAddBtn) folderAddBtn.disabled = false;
+      }
+    });
+
+    const fbState = { path: "", parent: null, already_added: false };
+
+    function setFbError(msg) {
+      if (!fbError) return;
+      if (msg) {
+        fbError.textContent = msg;
+        fbError.hidden = false;
+      } else {
+        fbError.textContent = "";
+        fbError.hidden = true;
+      }
+    }
+
+    async function loadFolderBrowser(targetPath) {
+      if (!fbList) return;
+      if (fbInfo) fbInfo.textContent = "Loading directory...";
+      setFbError("");
+      fbList.innerHTML = `<div class="bb-fb-empty">Loading folders...</div>`;
+      try {
+        const showHidden = fbShowHidden?.checked ? "1" : "0";
+        const data = await fetchJson(
+          `${syncBase}/folders/list?path=${encodeURIComponent(targetPath || "")}&hidden=${showHidden}`,
+          { cache: "no-store" }
+        );
+        fbState.path = data.path || "";
+        fbState.parent = data.parent || null;
+        fbState.already_added = Boolean(data.already_added);
+
+        if (fbPath) fbPath.value = fbState.path;
+        if (fbUp) fbUp.disabled = !fbState.parent;
+
+        if (fbShortcuts && Array.isArray(data.shortcuts)) {
+          fbShortcuts.innerHTML = "";
+          for (const s of data.shortcuts) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "bb-fb-shortcut";
+            btn.textContent = s.label;
+            btn.title = s.path;
+            if (s.path === fbState.path) btn.classList.add("is-active");
+            btn.addEventListener("click", () => loadFolderBrowser(s.path));
+            fbShortcuts.appendChild(btn);
+          }
+        }
+
+        if (fbInfo) {
+          const count = Number(data.project_count || 0);
+          let txt = `${count} ${count === 1 ? "subfolder" : "subfolders"} in this directory`;
+          if (fbState.already_added) txt += " (already configured)";
+          if (data.truncated) txt += " - showing first 400";
+          fbInfo.textContent = txt;
+        }
+
+        if (fbAdd) {
+          fbAdd.disabled = fbState.already_added;
+          fbAdd.textContent = fbState.already_added ? "Already Added" : "Add This Folder";
+        }
+
+        if (data.permission_error) {
+          setFbError(`Cannot read directory: ${data.permission_error}`);
+        } else if (data.fallback_from) {
+          setFbError(`Path not found; showing closest parent directory.`);
+        }
+
+        const dirs = Array.isArray(data.dirs) ? data.dirs : [];
+        fbList.innerHTML = "";
+        if (!dirs.length) {
+          fbList.innerHTML = `<div class="bb-fb-empty">No subfolders in this directory.</div>`;
+          return;
+        }
+
+        for (const d of dirs) {
+          const row = document.createElement("button");
+          row.type = "button";
+          row.className = "bb-fb-row";
+          row.setAttribute("role", "listitem");
+          row.innerHTML =
+            `<svg class="bb-fb-icon" viewBox="0 0 24 24" aria-hidden="true">` +
+            `<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.8l2 2H19.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/>` +
+            `</svg>` +
+            `<span class="bb-fb-name"></span>` +
+            `<span class="bb-fb-open">Open</span>`;
+          const nameEl = row.querySelector(".bb-fb-name");
+          if (nameEl) nameEl.textContent = d.name;
+          row.addEventListener("click", () => loadFolderBrowser(d.path));
+          fbList.appendChild(row);
+        }
+      } catch (err) {
+        const msg = String(err?.message || "Unknown error");
+        fbList.innerHTML = `<div class="bb-fb-empty">Unable to list directories.</div>`;
+        if (fbInfo) fbInfo.textContent = "Browse unavailable";
+        if (msg.includes("404")) {
+          setFbError("Restart BenchBear to enable the folder browser API.");
+        } else {
+          setFbError(`Could not load directory: ${msg}`);
+        }
+      }
+    }
+
+    folderBrowseBtn?.addEventListener("click", () => {
+      if (!fbDialog) return;
+      fbDialog.showModal();
+      loadFolderBrowser((folderInput?.value || "").trim());
+    });
+
+    fbClose?.addEventListener("click", () => fbDialog?.close());
+    fbCancel?.addEventListener("click", () => fbDialog?.close());
+    fbDialog?.addEventListener("click", (e) => {
+      if (e.target === fbDialog) fbDialog.close();
+    });
+
+    fbUp?.addEventListener("click", () => {
+      if (fbState.parent) loadFolderBrowser(fbState.parent);
+    });
+
+    fbNavForm?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      loadFolderBrowser((fbPath?.value || "").trim());
+    });
+
+    fbShowHidden?.addEventListener("change", () => {
+      loadFolderBrowser(fbState.path || (fbPath?.value || "").trim());
+    });
+
+    fbUse?.addEventListener("click", () => {
+      const chosen = fbState.path || (fbPath?.value || "").trim();
+      if (folderInput && chosen) {
+        folderInput.value = chosen;
+      }
+      fbDialog?.close();
+      folderInput?.focus();
+    });
+
+    fbAdd?.addEventListener("click", async () => {
+      const target = fbState.path || (fbPath?.value || "").trim();
+      if (!target) return;
+      fbAdd.disabled = true;
+      fbAdd.textContent = "Adding...";
+      appendLog(logEl, `Adding folder ${target} and scanning projects...`);
+      try {
+        const res = await fetchJson(`${syncBase}/folders`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "add", path: target, rescan: true }),
+        });
+        if (folderInput) folderInput.value = "";
+        renderFolders(res);
+        await refreshStats();
+        appendLog(logEl, `Added ${target}. Indexed ${res.projects_count ?? "-"} project(s).`);
+        fbDialog?.close();
+      } catch (err) {
+        setFbError(`Failed to add folder: ${err.message}`);
+        appendLog(logEl, `Failed to add folder: ${err.message}`);
+        fbAdd.disabled = false;
+        fbAdd.textContent = "Add This Folder";
+      }
+    });
 
     refreshBtn?.addEventListener("click", async () => {
       await refreshStats();

@@ -42,17 +42,18 @@ markdown_extensions:
       anchor_linenums: true
 
 nav:
-  - Explorer: index.md
+  - 'Project Explorer':
+      - 'All Projects': index.md
+      - 'General & Prototypes':
+          - 'Demo Project': demo-project.md
   - 'Inventory & Parts':
       - 'Live Inventory & Barcodes': inventory-hub.md
-      - 'Connectors': inventory/connectors.md
       - 'Hardware': inventory/hardware.md
-      - 'Microcontrollers': inventory/microcontrollers.md
+      - 'MCU': inventory/mcu.md
       - 'Passives': inventory/passives.md
-      - 'Sensors Modules': inventory/sensors-modules.md
+      - 'Sensors': inventory/sensors.md
+      - 'Connectors': inventory/connectors.md
       - 'Project BOMs':
           - 'Demo Project': projects/demo-project.md
           - 'Rover': projects/rover.md
-  - 'General & Prototypes':
-      - 'Demo Project': demo-project.md
-  - Settings: settings.md
+  - 'Settings': settings.md

@@ -88,7 +88,7 @@ jobs:
           rm -rf dist && mkdir -p "dist/${STAGE}/docs" "dist/${STAGE}/projects"
           cp "target/${{ matrix.target }}/release/benchbear" "dist/${STAGE}/benchbear"
           chmod +x "dist/${STAGE}/benchbear"
-          cp wiki.sh benchbear.ps1 benchbear.bat wiki_server.py wiki_config.py sync_api.py \
+          cp wiki.sh benchbear.ps1 benchbear.bat wiki_server.py wiki_config.py sync_api.py wiki_pdf.py \
              make_wiki.py build_wiki.py rebuild_accurate_docs.py inspect_projects.py \
              config.example.toml mkdocs.example.yml README.md LICENSE "dist/${STAGE}/"
           chmod +x "dist/${STAGE}/wiki.sh"
@@ -108,7 +108,7 @@ jobs:
           if (Test-Path dist) { Remove-Item -Recurse -Force dist }
           New-Item -ItemType Directory -Force -Path "dist\$stage\docs", "dist\$stage\projects" | Out-Null
           Copy-Item "target\${{ matrix.target }}\release\benchbear.exe" "dist\$stage\benchbear.exe"
-          Copy-Item wiki.sh, benchbear.ps1, benchbear.bat, wiki_server.py, wiki_config.py, sync_api.py, `
+          Copy-Item wiki.sh, benchbear.ps1, benchbear.bat, wiki_server.py, wiki_config.py, sync_api.py, wiki_pdf.py, `
                     make_wiki.py, build_wiki.py, rebuild_accurate_docs.py, inspect_projects.py, `
                     config.example.toml, mkdocs.example.yml, README.md, LICENSE "dist\$stage\"
           Copy-Item -Recurse configs, inventory "dist\$stage\"
@@ -151,7 +151,7 @@ jobs:
           cp bin_in/benchbear arch_stage/src_bundle/benchbear
           chmod +x arch_stage/src_bundle/benchbear
           cp -r packaging/benchbear-wiki.sh packaging/benchbear.desktop arch_stage/src_bundle/packaging/
-          cp wiki.sh wiki_server.py wiki_config.py sync_api.py make_wiki.py build_wiki.py \
+          cp wiki.sh wiki_server.py wiki_config.py sync_api.py wiki_pdf.py make_wiki.py build_wiki.py \
              rebuild_accurate_docs.py inspect_projects.py config.example.toml \
              mkdocs.example.yml README.md LICENSE arch_stage/src_bundle/
           cp -r configs inventory arch_stage/src_bundle/

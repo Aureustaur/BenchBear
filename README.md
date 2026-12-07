@@ -6,7 +6,7 @@
 
   **Local-first hardware projects wiki, parts inventory, BOMs, and thermal barcode labels in Rust. No account, no cloud lock-in, no nonsense.**
 
-  [![Version: v1.4.0](https://img.shields.io/badge/Version-v1.4.0-success.svg)](https://github.com/morganlowe/BenchBear/releases)
+  [![Version: v1.5.0](https://img.shields.io/badge/Version-v1.5.0-success.svg)](https://github.com/morganlowe/BenchBear/releases)
   [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
   [![Platform: Linux | Windows | macOS](https://img.shields.io/badge/Platform-Linux_%7C_Windows_%7C_macOS-orange.svg)](#install)
   [![Stack: Rust | SQLite | MkDocs](https://img.shields.io/badge/Stack-Rust_%7C_SQLite_%7C_MkDocs-red.svg)](#architecture)
@@ -100,7 +100,7 @@ BenchBear/
 ├── src/
 │   ├── main.rs                    CLI entrypoint
 │   ├── config.rs                  Config file / env / CLI resolution
-│   ├── db.rs                      SQLite schema, costing, search, BOMs, category audit
+│   ├── db.rs                      SQLite schema, costing, search, BOMs, 41-category taxonomy & audit
 │   ├── models.rs                  Shared data structures & API payloads
 │   ├── scrape.rs                  URL/HTML scraper, pinout detector, image cache, pack parser
 │   ├── update.rs                  On-demand GitHub Releases update checker
@@ -120,12 +120,13 @@ BenchBear/
 ├── .github/
 │   ├── scripts/release-notes.sh   Automated structured GitHub release notes generator
 │   └── workflows/release.yml      Cross-platform CI build (Windows, macOS, Arch, Deb, RPM)
-├── release-notes/                 Per-release highlight notes (v1.0.0 - v1.4.0)
+├── release-notes/                 Per-release highlight notes (v1.0.0 - v1.5.0)
 ├── wiki.sh                        Linux/macOS service manager
 ├── benchbear.bat / benchbear.ps1  Windows launchers
 ├── wiki_server.py / wiki_config.py Cross-platform service runner & workspace config
 ├── make_wiki.py / build_wiki.py   Project catalog & optional Ollama page builder
-├── sync_api.py                    Sync & Smart Tune local API
+├── sync_api.py                    Sync, Smart Tune, project folder & PDF export local API
+├── wiki_pdf.py                    Zero-dependency Markdown-to-PDF renderer for project articles
 ├── docs/                          Wiki source, Explorer JS/CSS, settings.md, benchbear-icon.png, screenshots
 ├── inventory/                     Generated Markdown part & valuation tables
 ├── projects/                      Project pages & BOM examples
@@ -146,15 +147,16 @@ BenchBear/
 
 | Area | What is included |
 | :--- | :--- |
-| **Project Wiki & Explorer** | MkDocs Material site with auto-indexed workspaces, category filtering, Grid/List views, `Quick Peek`, random discovery, `project_overrides.json` preservation, and optional Ollama summaries / Smart Tune editing. |
-| **Settings & Dark/Light Theme** | Dedicated **Settings** page (`docs/settings.md`) with right-aligned gear-icon tab, live workbench stats & service health, boot toggle, directory re-scans, category audit, export links, and **Dark (default) / Light** palette switching synced across Wiki and Inventory Hub. |
+| **Project Wiki & Explorer** | MkDocs Material site with auto-indexed workspaces from **multiple project folders**, category filtering, Grid/List views, `Quick Peek`, random discovery, `project_overrides.json` preservation, and optional Ollama summaries / Smart Tune editing. |
+| **Project PDF Export & Print** | **Export PDF** and **Print** buttons on every project summary page and in Quick Peek, rendered locally by the zero-dependency `wiki_pdf.py` (no browser plugins, no network). |
+| **Settings & Dark/Light Theme** | Dedicated **Settings** page (`docs/settings.md`) with live workbench stats, database and media storage sizes, service health, boot toggle, **Wiki Project Folders** manager (in-browser **Browse...** picker and **Remove**), directory re-scans, category audit, export links, and **Dark (default) / Light** palette switching synced across Wiki and Inventory Hub. |
 | **Inventory Hub & Compact UI** | Embedded or standalone UI with a `44px` sticky `.topbar`, clickable **Low** stock pill, unified navigation + scanner bar, single-row filter toolbar (`/` shortcut), 7-column overflow-free table, inline `−` / `+` steppers, and clickable valuation drill-downs. |
 | **Dropdowns, Auto-SKU & Duplicate Guards** | `<select>` dropdowns for Category, Location/Bin, and Primary Supplier with inline `+ Add new ...` creation, automatic category-synced sequential SKUs (`GET /api/parts/next-sku`), and live multi-signal duplicate detection (`#pfDupBanner`) with one-click stock merging. |
-| **Category Audit & Classifier** | **Audit Categories** modal (`#catAuditDialog`) to inspect misclassified parts with human-readable reasons, override target categories, and reclassify atomically via word-boundary rules and compatibility-clause stripping. |
+| **41-Category Taxonomy & Classifier** | 41 built-in categories (MCU, Sensors, Displays, BMS, Motor Drivers, 3D Printer Parts, and more) with unique 3-letter SKU prefixes and readable labels, a one-time automatic rescan of legacy parts on upgrade, and an **Audit Categories** modal (`#catAuditDialog`) to review and reclassify parts atomically. |
 | **URL Scraper & Pack/Tax Costing** | Extracts titles, canonical URLs, supplier SKUs, specs, bullets, and pinout-flagged gallery images from Amazon, Adafruit, SparkFun, LCSC, DigiKey, and general stores; automatically opens **Paste HTML** when a store blocks scraping; splits pack counts and tax-included totals into exact unit costs. |
 | **Locations, Suppliers & Valuation** | Bins with Area/Rack/Drawer and `BIN:` barcodes, alternate supplier quotes, lead times, valuation rollups by category/bin/supplier, and supplier-grouped **Low-Stock Reorder** lists. |
 | **Project BOMs & Atomic Deduction** | Reads `` `SKU` xN `` from project Markdown or edits BOMs in the UI, computes `READY` / `SHORTAGE` status, prints BOM label batches, and deducts full builds in an all-or-nothing transaction logged to `data/audit.jsonl`. |
-| **Label Studio & Phomemo Printing** | Pure-Rust Code 128 + QR generator exporting 1:1 SVG, vector PDF, 203-DPI PNG, print HTML, and raw `.phomemo` ESC/POS (`GS v 0`) payloads; presets for 2"x1", 2.25"x1.25", Brother QL, Phomemo M110–M220, and custom `mm` / `in` sizes; direct USB and Bluetooth serial printing. |
+| **Label Studio & Phomemo Printing** | One-click **Print Label** / **Print Barcode** quick-print dialog with live preview and Phomemo roll presets, plus a pure-Rust Code 128 + QR generator exporting 1:1 SVG, vector PDF, 203-DPI PNG, print HTML, and raw `.phomemo` ESC/POS (`GS v 0`) payloads; presets for 2"x1", 2.25"x1.25", Brother QL, Phomemo M110–M220, and custom `mm` / `in` sizes; direct USB and Bluetooth serial printing. |
 | **Barcode & Bag Scanning** | USB/Bluetooth keyboard-wedge scanners, browser webcam scanning (with server fallback for Firefox/Linux), photo upload, `benchbear scan`, and automatic quantity/MPN parsing for DigiKey/Mouser (ANSI MH10.8.2) and LCSC 2D bag codes. |
 | **Browser Inventory Exports** | Export full or filtered inventory straight from the browser (`#exportDialog`) as a single combined Markdown sheet, RFC 4180 CSV, JSON snapshot, or one-click **Copy Markdown** to clipboard. |
 | **REST API & 18-Tool MCP Server** | Full Axum HTTP JSON API (`:8090`) and built-in stdio JSON-RPC 2.0 MCP server (`benchbear mcp`) for local tools and AI assistants. |
@@ -191,16 +193,16 @@ BenchBear/
 
 ### Prebuilt Releases
 
-Download ready-to-run `v1.4.0` builds from the [**GitHub Releases**](https://github.com/morganlowe/BenchBear/releases) page (see [release-notes/v1.4.0.md](release-notes/v1.4.0.md) for full release highlights):
+Download ready-to-run `v1.5.0` builds from the [**GitHub Releases**](https://github.com/morganlowe/BenchBear/releases) page (see [release-notes/v1.5.0.md](release-notes/v1.5.0.md) for full release highlights):
 
 | Platform | Asset | Install / Run |
 | :--- | :--- | :--- |
-| Windows x64 | [`benchbear-v1.4.0-windows-x86_64.zip`](https://github.com/morganlowe/BenchBear/releases/download/v1.4.0/benchbear-v1.4.0-windows-x86_64.zip) | Extract, then run `benchbear.bat` (or `benchbear.exe serve`) |
-| macOS Apple Silicon | [`benchbear-v1.4.0-macos-arm64.tar.gz`](https://github.com/morganlowe/BenchBear/releases/download/v1.4.0/benchbear-v1.4.0-macos-arm64.tar.gz) | Extract, clear quarantine, then run `./wiki.sh start` |
-| Arch Linux | [`benchbear-1.4.0-1-x86_64.pkg.tar.zst`](https://github.com/morganlowe/BenchBear/releases/download/v1.4.0/benchbear-1.4.0-1-x86_64.pkg.tar.zst) | `sudo pacman -U benchbear-1.4.0-1-x86_64.pkg.tar.zst` |
-| Debian / Ubuntu / Mint | [`benchbear_1.4.0_amd64.deb`](https://github.com/morganlowe/BenchBear/releases/download/v1.4.0/benchbear_1.4.0_amd64.deb) | `sudo apt install ./benchbear_1.4.0_amd64.deb` |
-| Fedora / RHEL / openSUSE | [`benchbear-1.4.0-1.x86_64.rpm`](https://github.com/morganlowe/BenchBear/releases/download/v1.4.0/benchbear-1.4.0-1.x86_64.rpm) | `sudo dnf install ./benchbear-1.4.0-1.x86_64.rpm` |
-| Portable Linux x86_64 | [`benchbear-v1.4.0-linux-x86_64.tar.gz`](https://github.com/morganlowe/BenchBear/releases/download/v1.4.0/benchbear-v1.4.0-linux-x86_64.tar.gz) | Extract, then run `./wiki.sh start` |
+| Windows x64 | [`benchbear-v1.5.0-windows-x86_64.zip`](https://github.com/morganlowe/BenchBear/releases/download/v1.5.0/benchbear-v1.5.0-windows-x86_64.zip) | Extract, then run `benchbear.bat` (or `benchbear.exe serve`) |
+| macOS Apple Silicon | [`benchbear-v1.5.0-macos-arm64.tar.gz`](https://github.com/morganlowe/BenchBear/releases/download/v1.5.0/benchbear-v1.5.0-macos-arm64.tar.gz) | Extract, clear quarantine, then run `./wiki.sh start` |
+| Arch Linux | [`benchbear-1.5.0-1-x86_64.pkg.tar.zst`](https://github.com/morganlowe/BenchBear/releases/download/v1.5.0/benchbear-1.5.0-1-x86_64.pkg.tar.zst) | `sudo pacman -U benchbear-1.5.0-1-x86_64.pkg.tar.zst` |
+| Debian / Ubuntu / Mint | [`benchbear_1.5.0_amd64.deb`](https://github.com/morganlowe/BenchBear/releases/download/v1.5.0/benchbear_1.5.0_amd64.deb) | `sudo apt install ./benchbear_1.5.0_amd64.deb` |
+| Fedora / RHEL / openSUSE | [`benchbear-1.5.0-1.x86_64.rpm`](https://github.com/morganlowe/BenchBear/releases/download/v1.5.0/benchbear-1.5.0-1.x86_64.rpm) | `sudo dnf install ./benchbear-1.5.0-1.x86_64.rpm` |
+| Portable Linux x86_64 | [`benchbear-v1.5.0-linux-x86_64.tar.gz`](https://github.com/morganlowe/BenchBear/releases/download/v1.5.0/benchbear-v1.5.0-linux-x86_64.tar.gz) | Extract, then run `./wiki.sh start` |
 
 ### Requirements
 
@@ -219,14 +221,14 @@ Download ready-to-run `v1.4.0` builds from the [**GitHub Releases**](https://git
 
 #### Windows (x64)
 1. Ensure **Python 3.9+** is installed with **Add python.exe to PATH** checked *(skip if running standalone `benchbear.exe serve`)*.
-2. Extract `benchbear-v1.4.0-windows-x86_64.zip` into a folder such as `C:\Tools\BenchBear` (or a synced Nextcloud/OneDrive folder).
+2. Extract `benchbear-v1.5.0-windows-x86_64.zip` into a folder such as `C:\Tools\BenchBear` (or a synced Nextcloud/OneDrive folder).
 3. Double-click **`benchbear.bat`** (or run `.\benchbear.ps1 start` in PowerShell). If Windows SmartScreen warns on the unsigned binary, click **More info** -> **Run anyway**.
 4. Open **`http://benchbear.localhost:8000`** (Wiki) or **`http://benchbear.localhost:8090`** (Inventory Hub). Stop with `Ctrl+C` or `.\benchbear.bat stop`.
 
 #### macOS (Apple Silicon)
 ```bash
-tar -xzf benchbear-v1.4.0-macos-arm64.tar.gz
-cd benchbear-v1.4.0-macos-arm64
+tar -xzf benchbear-v1.5.0-macos-arm64.tar.gz
+cd benchbear-v1.5.0-macos-arm64
 xattr -dr com.apple.quarantine .   # one-time step for unsigned binaries
 brew install zbar                  # optional: 1D Code 128 photo fallback decoding
 ./wiki.sh start
@@ -235,7 +237,7 @@ Open **`http://benchbear.localhost:8000`**.
 
 #### Arch Linux
 ```bash
-sudo pacman -U benchbear-1.4.0-1-x86_64.pkg.tar.zst
+sudo pacman -U benchbear-1.5.0-1-x86_64.pkg.tar.zst
 sudo pacman -S zbar                # optional: 1D barcode photo decoding
 sudo usermod -aG lp $USER          # optional: direct USB Phomemo printing without root
 benchbear-wiki start
@@ -244,7 +246,7 @@ Installs `/usr/bin/benchbear`, `/usr/bin/benchbear-wiki` (writable user workspac
 
 #### Debian / Ubuntu / Linux Mint / Pop!_OS
 ```bash
-sudo apt install ./benchbear_1.4.0_amd64.deb
+sudo apt install ./benchbear_1.5.0_amd64.deb
 sudo apt install zbar-tools python3-venv   # optional zbar + venv helper
 sudo usermod -aG lp $USER                  # optional USB thermal printer access (re-login required)
 benchbear-wiki start
@@ -252,8 +254,8 @@ benchbear-wiki start
 
 #### Fedora / RHEL / openSUSE
 ```bash
-sudo dnf install ./benchbear-1.4.0-1.x86_64.rpm       # Fedora / RHEL
-# sudo zypper install ./benchbear-1.4.0-1.x86_64.rpm  # openSUSE
+sudo dnf install ./benchbear-1.5.0-1.x86_64.rpm       # Fedora / RHEL
+# sudo zypper install ./benchbear-1.5.0-1.x86_64.rpm  # openSUSE
 sudo dnf install zbar                                 # optional
 sudo usermod -aG lp $USER                             # optional USB printer access
 benchbear-wiki start
@@ -262,8 +264,8 @@ benchbear-wiki start
 #### Portable Linux (x86_64)
 Ideal for running directly inside a synced Nextcloud/Syncthing folder without system-wide install:
 ```bash
-tar -xzf benchbear-v1.4.0-linux-x86_64.tar.gz
-cd benchbear-v1.4.0-linux-x86_64
+tar -xzf benchbear-v1.5.0-linux-x86_64.tar.gz
+cd benchbear-v1.5.0-linux-x86_64
 ./wiki.sh start
 ```
 
@@ -277,7 +279,7 @@ shasum -a 256 -c SHA256SUMS.txt 2>/dev/null | grep OK
 ```
 ```powershell
 # Windows PowerShell
-Get-FileHash .\benchbear-v1.4.0-windows-x86_64.zip -Algorithm SHA256
+Get-FileHash .\benchbear-v1.5.0-windows-x86_64.zip -Algorithm SHA256
 ```
 
 </details>
@@ -319,16 +321,17 @@ On first launch, BenchBear seeds sample parts from `inventory/*.md` and sample B
 <summary><strong>1. Project Explorer &amp; Auto-Indexed Builds (Click to expand)</strong></summary>
 <br />
 
-Point BenchBear at your projects directory by creating `~/.config/benchbear/wiki.toml`:
+Point BenchBear at one or more project folders in **Settings -> Wiki Project Folders** (type a path or click **Browse...** to pick one, and **Remove** to drop one), or create `~/.config/benchbear/wiki.toml`:
 
 ```toml
-projects_dir = "~/Projects"
+projects_dirs = ["~/Projects", "~/Nextcloud/Projects"]
 ```
 
 When `./wiki.sh sync` or `./wiki.sh start` runs:
-1. BenchBear scans `projects_dir`, generates a summary page for every folder that does not have one yet, and preserves your manual pages and `project_overrides.json` tweaks.
+1. BenchBear scans every configured folder (duplicate folder names across roots are disambiguated automatically), generates a summary page for every folder that does not have one yet, and preserves your manual pages and `project_overrides.json` tweaks.
 2. In the **Explorer** (`http://benchbear.localhost:8000`), press `/` to jump to search, filter by category pills, toggle Grid/List views, open **Quick Peek**, or click **Surprise Me** to revisit older builds.
 3. Use **`+ Add Part`**, **`+ Add Location`**, **`+ Add Supplier`**, **`Quick Scan`**, **`Updates`**, or **`Open Inventory Studio`** right from the Explorer toolbar.
+4. Open any project summary page and click **Export PDF** to download a formatted PDF of the article, or **Print** for a clean print layout.
 
 </details>
 
@@ -449,7 +452,7 @@ Copy [`config.example.toml`](config.example.toml) to `~/.config/benchbear/wiki.t
 
 ```toml
 site_name = "BenchBear"
-projects_dir = "~/Projects"
+projects_dirs = ["~/Projects"]   # one or more project folders (legacy projects_dir still works)
 data_dir = "./data"
 site_domain = "benchbear.localhost"
 
@@ -472,7 +475,8 @@ overrides_file = "~/.config/benchbear/project_overrides.json"
 | `WIKI_DATA_DIR` | `data_dir` |
 | `BENCHBEAR_HOME` | System-installed Linux user workspace directory (`~/.local/share/benchbear/workspace`) |
 | `BENCHBEAR_UI_HTML` | Optional disk path for live-reloading `src/ui_page.html` during UI development |
-| `PROJECTS_DIR` | `projects_dir` |
+| `PROJECTS_DIRS` | `projects_dirs` (separated by `:` on Linux/macOS, `;` on Windows) |
+| `PROJECTS_DIR` | Legacy single `projects_dir` (ignored when `projects_dirs` is set) |
 | `WIKI_SITE_NAME` | `site_name` |
 | `WIKI_DOMAIN` | `site_domain` (defaults to `benchbear.localhost`) |
 | `WIKI_PORT_WEB` / `WIKI_PORT_API` / `WIKI_PORT_INVENTORY` | Service ports |

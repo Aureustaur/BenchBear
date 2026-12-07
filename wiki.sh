@@ -15,7 +15,6 @@ from wiki_config import load_wiki_config, ensure_workspace_ready
 cfg = load_wiki_config()
 ws = str(ensure_workspace_ready())
 for k, v in (
-    ("PROJECTS_DIR", cfg["projects_dir"]),
     ("HOST_NAME", cfg["site_domain"]),
     ("PORT_WEB", cfg["port_web"]),
     ("PORT_API", cfg["port_api"]),
@@ -27,7 +26,6 @@ for k, v in (
 ' "$WIKI_DIR" 2>/dev/null || true)"
 fi
 
-export PROJECTS_DIR="${PROJECTS_DIR:-$HOME/Projects}"
 HOST_NAME="${HOST_NAME:-benchbear.localhost}"
 PORT_WEB="${PORT_WEB:-8000}"
 PORT_API="${PORT_API:-8765}"
