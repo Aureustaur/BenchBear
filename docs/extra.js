@@ -784,7 +784,7 @@
       document.body.appendChild(el);
     }
     el.textContent = msg;
-    el.style.borderColor = isErr ? "#f87171" : "#e06338";
+    el.style.borderColor = isErr ? "#f87171" : "#25c16b";
     el.style.display = "block";
     clearTimeout(el._t);
     el._t = setTimeout(() => {

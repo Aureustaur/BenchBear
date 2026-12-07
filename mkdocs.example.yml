@@ -6,8 +6,8 @@ theme:
   favicon: benchbear-icon.png
   palette:
     scheme: slate
-    primary: deep orange
-    accent: deep orange
+    primary: green
+    accent: green
   features:
     - navigation.instant
     - navigation.instant.prefetch
