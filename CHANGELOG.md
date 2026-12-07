@@ -2,6 +2,27 @@
 
 All notable changes to BenchBear are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] - 2026-12-06
+
+### Added
+
+- **BenchBear Custom Logo & App Icon (`assets/benchbear-logo.svg`, `assets/benchbear-icon.svg`, `docs/benchbear-icon.png`)**:
+  - Added the geometric PCB emerald-and-gold BenchBear horizontal banner lockup (`2000 x 800`) and transparent-corner rounded-square app icon (`1024 x 1024` and `512 x 512`), plus dual-theme Bear Built footer logos (`assets/bear-built-logo-dark.png`, `assets/bear-built-logo-light.png`).
+- **Dedicated Settings Page & Gear-Icon Tab (`docs/settings.md`, `docs/extra.css`, `docs/extra.js`)**:
+  - Added a right-aligned gear-icon `Settings` tab under the top-right Search bar and wired `docs/settings.md` into MkDocs navigation, workspace sync, `.gitignore`, and all platform release packages.
+  - Shows live workbench stats (`Projects`, `Categories`, `Inventory SKUs`, `Total Units`, `Inventory Value`, `Low Stock`, `Storage Bins`, `Project BOMs`), `:8090` / `:8765` service health, `zbar` availability, SQLite/data paths, `benchbear.service` Start-at-Boot toggle, on-demand GitHub update checks, project re-scan, Markdown/snapshot sync, category audit, Ollama missing-doc build, and `.md`/`.csv`/`.json` export downloads.
+- **Dark (Default) & Light Color Palette (`docs/extra.css`, `docs/extra.js`, `docs/inventory-hub.md`, `src/ui_page.html`)**:
+  - Added a persistent **Dark (Default) / Light** palette toggle in Settings (and a standalone **Light/Dark** toggle in the Inventory Hub topbar) synced across MkDocs (`:8000`) and the embedded Rust Inventory Hub (`:8090`) via `localStorage`, `?theme=`, and `postMessage`.
+- **Security Policy & Automated Structured Release Notes (`SECURITY.md`, `.github/scripts/release-notes.sh`)**:
+  - Added `SECURITY.md` covering supported versions, private reporting, loopback/CORS boundaries, SSRF/HTML/image limits, and thermal device path checks, and wired `.github/scripts/release-notes.sh` into `.github/workflows/release.yml`.
+
+### Changed
+
+- **Dark Slate & PCB Emerald Banner & Compact Header (`docs/extra.css`, `docs/index.md`, `docs/inventory-hub.md`, `src/ui_page.html`, `src/web.rs`, `make_wiki.py`, `mkdocs.example.yml`)**:
+  - Replaced the `"Bear Built"` header icon across MkDocs, the Rust Inventory Hub (`/assets/logo.png`), and Linux/macOS/Windows packages with `docs/benchbear-icon.png`.
+  - Switched the default banner and accent palette from burnt orange (`#a42600` / `#e06338`) to Dark Slate (`#1b242d`) and PCB Emerald (`#25c16b` / `#16804a`).
+  - Kept all navigation tabs on a single horizontal line, enlarged the top-right Search bar, removed duplicate `BenchBear` page headings and top content spacer padding, and refreshed `README.md`, documentation screenshots (`docs/screenshots/*.png`), and Kodiak sync scripts (`scripts/sync_to_kodiak.sh`, `scripts/dev_sync.sh`).
+
 ## [1.3.0] - 2026-12-06
 
 ### Added
@@ -107,6 +128,7 @@ First stable release.
 
 - Pre-release snapshot published while the project was being separated from Kodiak.
 
+[1.4.0]: https://github.com/morganlowe/BenchBear/releases/tag/v1.4.0
 [1.3.0]: https://github.com/morganlowe/BenchBear/releases/tag/v1.3.0
 [1.2.0]: https://github.com/morganlowe/BenchBear/releases/tag/v1.2.0
 [1.1.0]: https://github.com/morganlowe/BenchBear/releases/tag/v1.1.0

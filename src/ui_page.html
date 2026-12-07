@@ -209,6 +209,42 @@ dialog .field select{padding-right:28px}
 .export-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .export-local-box{margin-top:12px;padding:11px 12px;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;font-size:.83rem;color:var(--muted)}
 .export-local-box strong{color:var(--text)}
+html[data-bb-theme="light"]{
+  color-scheme:light;
+  --header-bg:#ffffff;
+  --header-dark:#eef2f6;
+  --bg:#f4f6f8;
+  --surface:#ffffff;
+  --surface-2:#f1f5f9;
+  --border:rgba(15,23,42,0.14);
+  --border-strong:rgba(15,23,42,0.26);
+  --text:#0f172a;
+  --muted:#475569;
+  --accent:#15803d;
+  --accent-soft:#166534;
+  --accent-fill:#15803d;
+  --accent-fill-hover:#166534;
+  --ok:#15803d;
+  --warn:#b45309;
+  --bad:#b91c1c;
+}
+html[data-bb-theme="light"] .topbar{color:#0f172a;border-bottom:1px solid rgba(21,128,61,0.28);box-shadow:0 2px 8px rgba(15,23,42,0.08)}
+html[data-bb-theme="light"] .brand h1{color:#0f172a}
+html[data-bb-theme="light"] .pill{background:var(--header-dark);border-color:rgba(15,23,42,0.15);color:#1e293b}
+html[data-bb-theme="light"] .pill b{color:#0f172a}
+html[data-bb-theme="light"] .pill.warn b{color:#b91c1c}
+html[data-bb-theme="light"] .topbar .btn,
+html[data-bb-theme="light"] .topbar button{background:var(--header-dark);border-color:rgba(15,23,42,0.18);color:#0f172a}
+html[data-bb-theme="light"] .topbar .btn:hover,
+html[data-bb-theme="light"] .topbar button:hover{background:#e2e8f0;border-color:var(--accent);color:#0f172a}
+html[data-bb-theme="light"] .btn:hover,
+html[data-bb-theme="light"] button:hover{color:#0f172a}
+html[data-bb-theme="light"] .btn-primary{color:#ffffff}
+html[data-bb-theme="light"] .btn-primary:hover{color:#ffffff}
+html[data-bb-theme="light"] .dialog-header h3,
+html[data-bb-theme="light"] .export-card h4{color:#0f172a}
+html[data-bb-theme="light"] .toast{background:#ffffff;color:#0f172a;box-shadow:0 8px 24px rgba(15,23,42,0.16)}
+html[data-bb-theme="light"] select option{background:#ffffff;color:#0f172a}
 </style>
 </head>
 <body>
@@ -223,6 +259,7 @@ dialog .field select{padding-right:28px}
     <span class="pill" id="statValue">Value: <b>$-</b></span>
     <span class="pill warn clickable" id="statLow" onclick="toggleLowStockFilter()" title="Click to filter low stock">Low: <b>-</b></span>
     <a class="btn" id="wikiHomeLink" href="#">Explorer</a>
+    <button type="button" id="themeToggleBtn" onclick="toggleHubTheme()" title="Switch Light or Dark palette">Light</button>
     <button type="button" onclick="openExportModal()">Export</button>
     <button type="button" id="checkUpdateBtn" onclick="openUpdateCheck(true)">Updates</button>
   </div>
@@ -3552,6 +3589,40 @@ async function openUpdateCheck(force = true) {
     body.innerHTML = `<p style="color:var(--bad)">Failed to check updates: ${esc(err.message)}</p>`;
   }
 }
+
+const HUB_THEME_KEY = "benchbear_theme";
+function applyHubTheme(theme) {
+  const normalized = theme === "light" ? "light" : "dark";
+  document.documentElement.dataset.bbTheme = normalized;
+  const btn = document.getElementById("themeToggleBtn");
+  if (btn) btn.textContent = normalized === "light" ? "Dark" : "Light";
+}
+function toggleHubTheme() {
+  const next = document.documentElement.dataset.bbTheme === "light" ? "dark" : "light";
+  try { localStorage.setItem(HUB_THEME_KEY, next); } catch (_) {}
+  applyHubTheme(next);
+}
+(function initHubTheme() {
+  let theme = "dark";
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const qt = params.get("theme");
+    if (qt === "light" || qt === "dark") {
+      theme = qt;
+      localStorage.setItem(HUB_THEME_KEY, theme);
+    } else if (localStorage.getItem(HUB_THEME_KEY) === "light") {
+      theme = "light";
+    }
+  } catch (_) {}
+  applyHubTheme(theme);
+  window.addEventListener("message", (ev) => {
+    if (ev.data && ev.data.type === "benchbear-theme") {
+      const t = ev.data.theme === "light" ? "light" : "dark";
+      try { localStorage.setItem(HUB_THEME_KEY, t); } catch (_) {}
+      applyHubTheme(t);
+    }
+  });
+})();
 
 restoreUiState();
 refreshAll();

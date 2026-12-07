@@ -1,14 +1,35 @@
 (function () {
   "use strict";
 
-  // 1. Lock viewport-wide dark color-scheme and prevent Dark Reader double-inversion
+  // 1. Apply saved BenchBear theme (dark default) and prevent Dark Reader double-inversion
+  const THEME_KEY = "benchbear_theme";
+  const PREFS_KEY = "benchbear_explorer_prefs";
+
+  function getSavedTheme() {
+    try {
+      return localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
+    } catch (_) {
+      return "dark";
+    }
+  }
+
+  function getExplorerPrefs() {
+    try {
+      const raw = localStorage.getItem(PREFS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") return parsed;
+      }
+    } catch (_) {}
+    return { view: "grid", sort: "name-asc" };
+  }
+
   let csMeta = document.querySelector('meta[name="color-scheme"]');
   if (!csMeta) {
     csMeta = document.createElement("meta");
     csMeta.name = "color-scheme";
     document.head.prepend(csMeta);
   }
-  csMeta.content = "dark";
 
   if (!document.querySelector('meta[name="darkreader-lock"]')) {
     const drLock = document.createElement("meta");
@@ -22,7 +43,73 @@
       if (k && k.includes("__palette")) localStorage.removeItem(k);
     }
   } catch (_) {}
-  document.body?.setAttribute("data-md-color-scheme", "slate");
+
+  function applyTheme(theme) {
+    const normalized = theme === "light" ? "light" : "dark";
+    document.documentElement.dataset.bbTheme = normalized;
+    csMeta.content = normalized;
+    document.body?.setAttribute("data-md-color-scheme", normalized === "light" ? "default" : "slate");
+    const frame = document.getElementById("inventory-hub-frame");
+    if (frame && frame.contentWindow) {
+      try {
+        frame.contentWindow.postMessage({ type: "benchbear-theme", theme: normalized }, "*");
+      } catch (_) {}
+    }
+    const darkBtn = document.getElementById("bb-theme-dark");
+    const lightBtn = document.getElementById("bb-theme-light");
+    if (darkBtn && lightBtn) {
+      const isLight = normalized === "light";
+      darkBtn.classList.toggle("is-active", !isLight);
+      darkBtn.setAttribute("aria-pressed", String(!isLight));
+      lightBtn.classList.toggle("is-active", isLight);
+      lightBtn.setAttribute("aria-pressed", String(isLight));
+    }
+    return normalized;
+  }
+
+  function setTheme(theme) {
+    const normalized = theme === "light" ? "light" : "dark";
+    try {
+      localStorage.setItem(THEME_KEY, normalized);
+    } catch (_) {}
+    return applyTheme(normalized);
+  }
+
+  window.BenchBearTheme = {
+    get: getSavedTheme,
+    set: setTheme,
+    apply: applyTheme,
+  };
+  applyTheme(getSavedTheme());
+
+  function enhanceSettingsTab() {
+    const links = Array.from(document.querySelectorAll(".md-tabs__list a.md-tabs__link"));
+    for (const a of links) {
+      const href = a.getAttribute("href") || "";
+      const txt = a.textContent.trim();
+      if (txt === "Settings" || /(?:^|\/)settings(?:\/index\.html|\/)?$/i.test(href)) {
+        const li = a.closest(".md-tabs__item");
+        if (li) li.classList.add("bb-settings-tab");
+        a.classList.add("bb-settings-link");
+        a.setAttribute("title", "Settings");
+        if (!a.querySelector(".bb-gear-icon")) {
+          const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          svg.setAttribute("class", "bb-gear-icon");
+          svg.setAttribute("viewBox", "0 0 24 24");
+          svg.setAttribute("fill", "none");
+          svg.setAttribute("stroke", "currentColor");
+          svg.setAttribute("stroke-width", "2");
+          svg.setAttribute("stroke-linecap", "round");
+          svg.setAttribute("stroke-linejoin", "round");
+          svg.setAttribute("aria-hidden", "true");
+          svg.innerHTML =
+            '<circle cx="12" cy="12" r="3"></circle>' +
+            '<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>';
+          a.prepend(svg);
+        }
+      }
+    }
+  }
 
   // 2. Feature-detect Invoker Commands on HTMLButtonElement.prototype and provide fallback
   const hasInvokerSupport = "commandForElement" in HTMLButtonElement.prototype;
@@ -121,6 +208,8 @@
   }
 
   async function initExplorer() {
+    applyTheme(getSavedTheme());
+    enhanceSettingsTab();
     rewriteFileUrls(document);
     const app = document.getElementById("wiki-explorer-app");
     if (!app || app.dataset.initialized === "true") return;
@@ -159,12 +248,23 @@
 
     let catalog = await loadCatalog();
 
+    const prefs = getExplorerPrefs();
     const state = {
       query: "",
       category: "All",
-      sort: "name-asc",
-      view: "grid",
+      sort: prefs.sort || "name-asc",
+      view: prefs.view === "list" ? "list" : "grid",
     };
+    if (sortSelect && state.sort) {
+      sortSelect.value = state.sort;
+    }
+    if (gridBtn && listBtn) {
+      const isList = state.view === "list";
+      gridBtn.classList.toggle("is-active", !isList);
+      gridBtn.setAttribute("aria-pressed", String(!isList));
+      listBtn.classList.toggle("is-active", isList);
+      listBtn.setAttribute("aria-pressed", String(isList));
+    }
 
     let counts = { All: 0 };
     let categories = ["All"];
@@ -1898,5 +1998,337 @@
     });
   } else {
     document.addEventListener("DOMContentLoaded", initBenchBearInventory);
+  }
+})();
+
+
+/* ==========================================================================
+   BenchBear Settings Page Controller
+   ========================================================================== */
+(function () {
+  "use strict";
+
+  const PREFS_KEY = "benchbear_explorer_prefs";
+
+  function loadPrefs() {
+    try {
+      const raw = localStorage.getItem(PREFS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") return parsed;
+      }
+    } catch (_) {}
+    return { view: "grid", sort: "name-asc" };
+  }
+
+  function savePrefs(prefs) {
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    } catch (_) {}
+  }
+
+  function appendLog(logEl, msg) {
+    if (!logEl) return;
+    const stamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const line = `[${stamp}] ${msg}`;
+    if (logEl.textContent === "Ready.") {
+      logEl.textContent = line;
+    } else {
+      logEl.textContent = `${line}\n${logEl.textContent}`;
+    }
+  }
+
+  async function initBenchBearSettings() {
+    if (window.BenchBearTheme) {
+      window.BenchBearTheme.apply(window.BenchBearTheme.get());
+    }
+    const root = document.getElementById("bb-settings-app");
+    if (!root || root.dataset.initialized === "true") return;
+    root.dataset.initialized = "true";
+
+    const host = window.location.hostname || "127.0.0.1";
+    const invBase = `http://${host}:8090`;
+    const syncBase = `http://${host}:8765`;
+
+    const darkBtn = document.getElementById("bb-theme-dark");
+    const lightBtn = document.getElementById("bb-theme-light");
+    const viewSel = document.getElementById("bb-pref-view");
+    const sortSel = document.getElementById("bb-pref-sort");
+    const refreshBtn = document.getElementById("bb-settings-refresh");
+    const bootBtn = document.getElementById("bb-settings-boot-btn");
+    const bootBadge = document.getElementById("st-boot-status");
+    const updateBtn = document.getElementById("bb-settings-update-btn");
+    const updateBox = document.getElementById("st-update-result");
+    const rescanBtn = document.getElementById("bb-act-rescan");
+    const exportBtn = document.getElementById("bb-act-export");
+    const auditBtn = document.getElementById("bb-act-audit");
+    const aiBuildBtn = document.getElementById("bb-act-ai-build");
+    const logEl = document.getElementById("bb-settings-log");
+
+    const dlMd = document.getElementById("bb-dl-md");
+    const dlCsv = document.getElementById("bb-dl-csv");
+    const dlJson = document.getElementById("bb-dl-json");
+    if (dlMd) dlMd.href = `${invBase}/api/export/download?format=md`;
+    if (dlCsv) dlCsv.href = `${invBase}/api/export/download?format=csv`;
+    if (dlJson) dlJson.href = `${invBase}/api/export/download?format=json`;
+
+    // 1. Appearance & Explorer Defaults
+    darkBtn?.addEventListener("click", () => {
+      window.BenchBearTheme?.set("dark");
+      appendLog(logEl, "Switched color palette to Dark.");
+    });
+    lightBtn?.addEventListener("click", () => {
+      window.BenchBearTheme?.set("light");
+      appendLog(logEl, "Switched color palette to Light.");
+    });
+
+    const prefs = loadPrefs();
+    if (viewSel) viewSel.value = prefs.view === "list" ? "list" : "grid";
+    if (sortSel) sortSel.value = prefs.sort || "name-asc";
+
+    viewSel?.addEventListener("change", () => {
+      const next = loadPrefs();
+      next.view = viewSel.value === "list" ? "list" : "grid";
+      savePrefs(next);
+      appendLog(logEl, `Saved default Explorer layout: ${next.view}.`);
+    });
+    sortSel?.addEventListener("change", () => {
+      const next = loadPrefs();
+      next.sort = sortSel.value || "name-asc";
+      savePrefs(next);
+      appendLog(logEl, `Saved default Explorer sort: ${next.sort}.`);
+    });
+
+    function setText(id, val) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    }
+
+    async function fetchJson(url, opts) {
+      const res = await fetch(url, opts);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    async function fetchProjectsCatalog() {
+      for (const path of ["../projects.json", "projects.json", "/projects.json"]) {
+        try {
+          const res = await fetch(`${path}?t=${Date.now()}`, { cache: "no-store" });
+          if (res.ok) return await res.json();
+        } catch (_) {}
+      }
+      return null;
+    }
+
+    function applyBootBadge(data) {
+      const enabled = Boolean(data?.enabled);
+      if (bootBadge) {
+        bootBadge.textContent = enabled ? "Boot: ON" : "Boot: OFF";
+        bootBadge.classList.toggle("is-ok", enabled);
+        bootBadge.classList.toggle("is-warn", !enabled);
+      }
+      if (bootBtn) {
+        bootBtn.setAttribute("aria-pressed", String(enabled));
+        bootBtn.textContent = enabled ? "Disable Boot Service" : "Enable Boot Service";
+      }
+    }
+
+    async function refreshStats() {
+      if (refreshBtn) refreshBtn.disabled = true;
+      try {
+        const [catRes, healthRes, valRes, syncHealthRes, bootRes] = await Promise.allSettled([
+          fetchProjectsCatalog(),
+          fetchJson(`${invBase}/api/health`, { cache: "no-store" }),
+          fetchJson(`${invBase}/api/valuation`, { cache: "no-store" }),
+          fetchJson(`${syncBase}/health`, { cache: "no-store" }),
+          fetchJson(`${syncBase}/service-status`, { cache: "no-store" }),
+        ]);
+
+        if (catRes.status === "fulfilled" && Array.isArray(catRes.value)) {
+          const cat = catRes.value;
+          const uniqueCats = new Set(cat.map((p) => p.category).filter(Boolean));
+          setText("st-projects", String(cat.length));
+          setText("st-categories", String(uniqueCats.size));
+        }
+
+        if (healthRes.status === "fulfilled" && healthRes.value) {
+          const h = healthRes.value;
+          const ver = h.version ? `v${h.version}` : "unknown";
+          setText("st-svc-inv", `Online (${ver})`);
+          setText("st-version", ver);
+          setText("st-svc-zbar", h.zbar_available ? "Available" : "Not installed (QR native only)");
+          setText("st-db-path", h.db_path || "-");
+          setText("st-data-dir", h.data_dir || "-");
+          if (h.counts) {
+            setText("st-bins", String(h.counts.locations ?? "-"));
+            setText("st-boms", String(h.counts.boms ?? "-"));
+          }
+        } else {
+          setText("st-svc-inv", "Offline");
+          setText("st-svc-zbar", "Unknown");
+        }
+
+        if (valRes.status === "fulfilled" && valRes.value) {
+          const v = valRes.value;
+          setText("st-skus", String(v.total_skus ?? "-"));
+          setText("st-units", String(v.total_units ?? "-"));
+          setText("st-value", v.total_value != null ? `$${Number(v.total_value).toFixed(2)}` : "-");
+          setText("st-low", String(v.low_stock_skus ?? "-"));
+        }
+
+        if (syncHealthRes.status === "fulfilled" && syncHealthRes.value?.ok) {
+          setText("st-svc-sync", "Online");
+        } else {
+          setText("st-svc-sync", "Offline");
+        }
+
+        if (bootRes.status === "fulfilled" && bootRes.value) {
+          applyBootBadge(bootRes.value);
+        } else if (bootBadge) {
+          bootBadge.textContent = "Unavailable";
+          bootBadge.classList.remove("is-ok", "is-warn");
+        }
+      } finally {
+        if (refreshBtn) refreshBtn.disabled = false;
+      }
+    }
+
+    refreshBtn?.addEventListener("click", async () => {
+      await refreshStats();
+      appendLog(logEl, "Refreshed workbench stats and service health.");
+    });
+
+    bootBtn?.addEventListener("click", async () => {
+      bootBtn.disabled = true;
+      try {
+        const res = await fetchJson(`${syncBase}/service-toggle`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        });
+        applyBootBadge(res);
+        appendLog(logEl, res.enabled ? "Enabled Start at Boot (benchbear.service)." : "Disabled Start at Boot (benchbear.service).");
+      } catch (err) {
+        appendLog(logEl, `Boot toggle failed: ${err.message}`);
+      } finally {
+        bootBtn.disabled = false;
+      }
+    });
+
+    updateBtn?.addEventListener("click", async () => {
+      updateBtn.disabled = true;
+      if (updateBox) {
+        updateBox.hidden = false;
+        updateBox.textContent = "Checking GitHub Releases...";
+      }
+      try {
+        const info = await fetchJson(`${invBase}/api/updates/check?force=1`);
+        if (info.error) {
+          if (updateBox) updateBox.textContent = `Check failed: ${info.error}`;
+          appendLog(logEl, `Update check failed: ${info.error}`);
+        } else if (info.update_available) {
+          if (updateBox) {
+            updateBox.innerHTML = "";
+            const msg = document.createElement("span");
+            msg.textContent = `Update available: ${info.latest_tag || info.latest_version} (installed v${info.current_version}). `;
+            const a = document.createElement("a");
+            a.href = info.release_url || "https://github.com/morganlowe/BenchBear/releases";
+            a.target = "_blank";
+            a.rel = "noopener";
+            a.textContent = "Open Release Page";
+            updateBox.append(msg, a);
+          }
+          appendLog(logEl, `Update available: ${info.latest_tag || info.latest_version}.`);
+        } else {
+          if (updateBox) updateBox.textContent = `Up to date (v${info.current_version}).`;
+          appendLog(logEl, `Version v${info.current_version} is up to date.`);
+        }
+      } catch (err) {
+        if (updateBox) updateBox.textContent = `Inventory Engine offline: ${err.message}`;
+        appendLog(logEl, `Update check error: ${err.message}`);
+      } finally {
+        updateBtn.disabled = false;
+      }
+    });
+
+    rescanBtn?.addEventListener("click", async () => {
+      rescanBtn.disabled = true;
+      appendLog(logEl, "Re-scanning projects directory and rebuilding catalog...");
+      try {
+        const data = await fetchJson(`${syncBase}/sync`, { method: "POST" });
+        await refreshStats();
+        appendLog(logEl, `Project scan complete (${data.added || 0} new project pages added).`);
+      } catch (err) {
+        appendLog(logEl, `Project scan failed: ${err.message}`);
+      } finally {
+        rescanBtn.disabled = false;
+      }
+    });
+
+    exportBtn?.addEventListener("click", async () => {
+      exportBtn.disabled = true;
+      appendLog(logEl, "Syncing inventory Markdown tables and snapshot.json...");
+      try {
+        await fetchJson(`${invBase}/api/export`, { method: "POST" });
+        await refreshStats();
+        appendLog(logEl, "Inventory Markdown tables and snapshot.json updated on disk.");
+      } catch (err) {
+        appendLog(logEl, `Inventory sync failed: ${err.message}`);
+      } finally {
+        exportBtn.disabled = false;
+      }
+    });
+
+    auditBtn?.addEventListener("click", async () => {
+      auditBtn.disabled = true;
+      appendLog(logEl, "Running part category audit...");
+      try {
+        const data = await fetchJson(`${invBase}/api/parts/audit-categories`);
+        const mismatches = Array.isArray(data.items)
+          ? data.items.filter((x) => x.mismatch || x.suggested_category !== x.current_category)
+          : Array.isArray(data)
+            ? data.filter((x) => x.mismatch || x.suggested_category !== x.current_category)
+            : [];
+        appendLog(
+          logEl,
+          mismatches.length > 0
+            ? `Category audit found ${mismatches.length} part(s) to review in Inventory Hub -> Audit Categories.`
+            : "Category audit complete: all parts match their suggested categories."
+        );
+      } catch (err) {
+        appendLog(logEl, `Category audit failed: ${err.message}`);
+      } finally {
+        auditBtn.disabled = false;
+      }
+    });
+
+    aiBuildBtn?.addEventListener("click", async () => {
+      aiBuildBtn.disabled = true;
+      appendLog(logEl, "Generating missing AI project summaries via local Ollama...");
+      try {
+        await fetchJson(`${syncBase}/build`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ overwrite: false }),
+        });
+        await refreshStats();
+        appendLog(logEl, "Completed Ollama project doc build.");
+      } catch (err) {
+        appendLog(logEl, `Ollama doc build failed: ${err.message}`);
+      } finally {
+        aiBuildBtn.disabled = false;
+      }
+    });
+
+    await refreshStats();
+  }
+
+  if (typeof window.document$ !== "undefined" && typeof window.document$.subscribe === "function") {
+    window.document$.subscribe(() => {
+      initBenchBearSettings();
+    });
+  } else {
+    document.addEventListener("DOMContentLoaded", initBenchBearSettings);
   }
 })();

@@ -1,6 +1,6 @@
 # Maintainer: Aureus K'Tharr
 pkgname=benchbear
-pkgver=1.3.0
+pkgver=1.4.0
 pkgrel=1
 pkgdesc="Local-first hardware projects wiki, parts inventory, BOMs, and thermal barcode engine"
 arch=('x86_64')
@@ -35,7 +35,7 @@ package() {
     cp -r configs/* "$pkgdir/usr/share/benchbear/configs/"
     cp -r inventory/* "$pkgdir/usr/share/benchbear/inventory/"
     install -m644 docs/benchbear-icon.png docs/extra.css docs/extra.js docs/index.md \
-                 docs/inventory-hub.md docs/demo-project.md \
+                 docs/inventory-hub.md docs/demo-project.md docs/settings.md \
                  "$pkgdir/usr/share/benchbear/docs/"
     install -m644 projects/demo-project.md projects/rover.md \
                  "$pkgdir/usr/share/benchbear/projects/"

@@ -68,14 +68,14 @@ sync_files() {
 
     # 1. Sync static docs assets into the live Kodiak MkDocs workspace
     if [[ -d "$LIVE_WS" ]]; then
-        for name in extra.js extra.css inventory-hub.md index.md benchbear-icon.png; do
+        for name in extra.js extra.css inventory-hub.md index.md settings.md benchbear-icon.png; do
             copy_if_changed "$SRC_ROOT/docs/$name" "$LIVE_WS/docs/$name"
         done
     fi
 
     # 2. Sync engine & UI files into local Kodiak/BenchBear (preserving wiki_config.py)
     if [[ -d "$KODIAK_BB" ]]; then
-        for rel in Cargo.toml Cargo.lock docs/extra.js docs/extra.css docs/inventory-hub.md; do
+        for rel in Cargo.toml Cargo.lock mkdocs.example.yml make_wiki.py docs/extra.js docs/extra.css docs/index.md docs/inventory-hub.md docs/settings.md docs/benchbear-icon.png; do
             copy_if_changed "$SRC_ROOT/$rel" "$KODIAK_BB/$rel"
         done
 
@@ -166,7 +166,7 @@ EOF
         find "$SRC_ROOT/src" -type f | sort | while IFS= read -r f; do
             echo "PathModified=$f"
         done
-        for rel in Cargo.toml Cargo.lock docs/extra.js docs/extra.css docs/inventory-hub.md wiki.sh wiki_config.py wiki_server.py make_wiki.py sync_api.py; do
+        for rel in Cargo.toml Cargo.lock docs/extra.js docs/extra.css docs/inventory-hub.md docs/settings.md wiki.sh wiki_config.py wiki_server.py make_wiki.py sync_api.py; do
             if [[ -f "$SRC_ROOT/$rel" ]]; then
                 echo "PathModified=$SRC_ROOT/$rel"
             fi

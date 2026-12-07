@@ -28,6 +28,7 @@ sync_runtime_files() {
           "$SHARE_DIR/docs/extra.js" \
           "$SHARE_DIR/docs/index.md" \
           "$SHARE_DIR/docs/inventory-hub.md" \
+          "$SHARE_DIR/docs/settings.md" \
           "$WORKSPACE/docs/"
     [[ -f "$VER_FILE" ]] && cp -f "$VER_FILE" "$USER_VER_FILE"
 }

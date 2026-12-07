@@ -21,7 +21,7 @@ copy_runtime_tree() {
     cp -r configs/* "$dest/configs/"
     cp -r inventory/* "$dest/inventory/"
     install -m644 docs/benchbear-icon.png docs/extra.css docs/extra.js \
-                 docs/index.md docs/inventory-hub.md docs/demo-project.md "$dest/docs/"
+                 docs/index.md docs/inventory-hub.md docs/demo-project.md docs/settings.md "$dest/docs/"
     install -m644 projects/demo-project.md projects/rover.md "$dest/projects/"
 }
 
@@ -119,7 +119,7 @@ install -m644 wiki_server.py wiki_config.py sync_api.py make_wiki.py build_wiki.
 cp -r configs/* %{buildroot}/usr/share/benchbear/configs/
 cp -r inventory/* %{buildroot}/usr/share/benchbear/inventory/
 install -m644 docs/benchbear-icon.png docs/extra.css docs/extra.js \
-             docs/index.md docs/inventory-hub.md docs/demo-project.md \
+             docs/index.md docs/inventory-hub.md docs/demo-project.md docs/settings.md \
              %{buildroot}/usr/share/benchbear/docs/
 install -m644 projects/demo-project.md projects/rover.md \
              %{buildroot}/usr/share/benchbear/projects/

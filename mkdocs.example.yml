@@ -55,3 +55,4 @@ nav:
           - 'Rover': projects/rover.md
   - 'General & Prototypes':
       - 'Demo Project': demo-project.md
+  - Settings: settings.md

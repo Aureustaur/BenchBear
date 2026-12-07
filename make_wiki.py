@@ -25,6 +25,7 @@ VALID_EXTENSIONS = (
 SKIP_DOCS = {
     "index.md",
     "inventory-hub.md",
+    "settings.md",
 }
 
 TAG_KEYWORDS = [
@@ -412,6 +413,9 @@ nav:
         for item in sorted(items, key=lambda x: x["name"].lower()):
             safe_name = item["name"].replace("'", "''")
             nav_yaml += f"      - '{safe_name}': {item['file']}\n"
+
+    if os.path.isfile(os.path.join(WIKI_DOCS_DIR, "settings.md")):
+        nav_yaml += "  - Settings: settings.md\n"
 
     _write_file_if_changed(os.path.join(WIKI_DIR, "mkdocs.yml"), nav_yaml)
 

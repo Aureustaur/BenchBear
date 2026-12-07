@@ -4,7 +4,7 @@ hide:
   - toc
 ---
 
-# BenchBear — Projects &amp; Hardware Archive
+# Projects &amp; Hardware Archive
 
 <p class="hero-subtitle">Interactive index of hardware builds, synthesizers, microcontrollers, cyberdecks, mechanical restorations, and software tools.</p>
 
