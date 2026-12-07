@@ -181,6 +181,12 @@ jobs:
     needs: [build, build-arch]
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
       - name: Download all release artifacts
         uses: actions/download-artifact@v4
         with:
@@ -192,17 +198,22 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
-          cd artifacts
-          rm -f *-debug-*.pkg.tar.zst
-          ls -la
-          sha256sum *.tar.gz *.zip *.deb *.rpm *.pkg.tar.zst > SHA256SUMS.txt
+          (
+            cd artifacts
+            rm -f *-debug-*.pkg.tar.zst
+            ls -la
+            sha256sum *.tar.gz *.zip *.deb *.rpm *.pkg.tar.zst > SHA256SUMS.txt
+          )
           TAG="${{ github.event.inputs.tag }}"
           if [ -z "$TAG" ]; then TAG="${GITHUB_REF_NAME}"; fi
+          bash .github/scripts/release-notes.sh "$TAG" artifacts release-notes.md
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" --clobber *.tar.gz *.zip *.deb *.rpm *.pkg.tar.zst SHA256SUMS.txt
+            gh release upload "$TAG" --clobber artifacts/*.tar.gz artifacts/*.zip artifacts/*.deb artifacts/*.rpm artifacts/*.pkg.tar.zst artifacts/SHA256SUMS.txt
+            gh release edit "$TAG" --title "BenchBear $TAG" --notes-file release-notes.md
           else
-            gh release create "$TAG" *.tar.gz *.zip *.deb *.rpm *.pkg.tar.zst SHA256SUMS.txt \
+            gh release create "$TAG" artifacts/*.tar.gz artifacts/*.zip artifacts/*.deb artifacts/*.rpm artifacts/*.pkg.tar.zst artifacts/SHA256SUMS.txt \
               --title "BenchBear $TAG" \
-              --generate-notes
+              --notes-file release-notes.md
           fi
