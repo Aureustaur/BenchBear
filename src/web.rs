@@ -125,7 +125,7 @@ async fn index_handler(State(st): State<AppState>) -> Html<String> {
 }
 
 async fn logo_handler() -> Response {
-    const LOGO_PNG: &[u8] = include_bytes!("../docs/Bear-built-logo.png");
+    const LOGO_PNG: &[u8] = include_bytes!("../docs/benchbear-icon.png");
     let mut resp = LOGO_PNG.into_response();
     resp.headers_mut().insert(
         header::CONTENT_TYPE,

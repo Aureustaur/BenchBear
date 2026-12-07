@@ -218,6 +218,9 @@ license_url="${repo_url}/blob/${tag}/LICENSE"
 issues_url="${repo_url}/issues"
 
 {
+  printf '<p align="center">\n'
+  printf '  <img src="https://raw.githubusercontent.com/%s/%s/assets/benchbear-logo.svg" alt="BenchBear" width="440">\n' "$repo" "$tag"
+  printf '</p>\n\n'
   printf '# BenchBear %s\n\n' "$tag"
   printf '%s\n\n' "$summary"
   printf -- '---\n\n'

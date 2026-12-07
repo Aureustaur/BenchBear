@@ -1,6 +1,8 @@
 <div align="center">
   <a id="readme-top"></a>
-  <h1>BenchBear</h1>
+  <h1>
+    <img src="assets/benchbear-logo.svg" alt="BenchBear" width="440" />
+  </h1>
 
   **Local-first hardware projects wiki, parts inventory, BOMs, and thermal barcode labels in Rust. No account, no cloud lock-in, no nonsense.**
 
@@ -113,7 +115,7 @@ BenchBear/
 │       ├── pdf.rs                 Vector PDF writer
 │       ├── phomemo.rs             203-DPI PNG & ESC/POS Phomemo M110-M220 direct driver
 │       └── decode.rs              zbarimg + native Rust QR decoding + DigiKey/Mouser/LCSC parser
-├── assets/                        Dual-theme Bear Built footer logos
+├── assets/                        benchbear-logo.svg, benchbear-icon.svg/.png & Bear Built footer logos
 ├── packaging/                     Arch PKGBUILD, .deb/.rpm builder, desktop entry, wrapper
 ├── .github/
 │   ├── scripts/release-notes.sh   Automated structured GitHub release notes generator
@@ -124,7 +126,7 @@ BenchBear/
 ├── wiki_server.py / wiki_config.py Cross-platform service runner & workspace config
 ├── make_wiki.py / build_wiki.py   Project catalog & optional Ollama page builder
 ├── sync_api.py                    Sync & Smart Tune local API
-├── docs/                          Wiki source, Explorer JS/CSS, runtime logo, screenshots
+├── docs/                          Wiki source, Explorer JS/CSS, benchbear-icon.png, screenshots
 ├── inventory/                     Generated Markdown part & valuation tables
 ├── projects/                      Project pages & BOM examples
 ├── mcp/                           Python MCP shim & tool reference

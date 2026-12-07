@@ -20,7 +20,7 @@ copy_runtime_tree() {
                  mkdocs.example.yml README.md LICENSE "$dest/"
     cp -r configs/* "$dest/configs/"
     cp -r inventory/* "$dest/inventory/"
-    install -m644 docs/Bear-built-logo.png docs/extra.css docs/extra.js \
+    install -m644 docs/benchbear-icon.png docs/extra.css docs/extra.js \
                  docs/index.md docs/inventory-hub.md docs/demo-project.md "$dest/docs/"
     install -m644 projects/demo-project.md projects/rover.md "$dest/projects/"
 }
@@ -46,7 +46,7 @@ if command -v dpkg-deb >/dev/null 2>&1; then
     install -m755 "$BIN_PATH" "${DEB_ROOT}/usr/bin/benchbear"
     install -m755 packaging/benchbear-wiki.sh "${DEB_ROOT}/usr/bin/benchbear-wiki"
     install -m644 packaging/benchbear.desktop "${DEB_ROOT}/usr/share/applications/benchbear.desktop"
-    install -m644 docs/Bear-built-logo.png "${DEB_ROOT}/usr/share/pixmaps/benchbear.png"
+    install -m644 docs/benchbear-icon.png "${DEB_ROOT}/usr/share/pixmaps/benchbear.png"
     install -m644 LICENSE "${DEB_ROOT}/usr/share/doc/benchbear/copyright"
     echo "${VER}" > "${DEB_ROOT}/usr/share/benchbear/.version"
     copy_runtime_tree "${DEB_ROOT}/usr/share/benchbear"
@@ -106,7 +106,7 @@ rm -rf %{buildroot}
 install -Dm755 benchbear %{buildroot}/usr/bin/benchbear
 install -Dm755 benchbear-wiki %{buildroot}/usr/bin/benchbear-wiki
 install -Dm644 benchbear.desktop %{buildroot}/usr/share/applications/benchbear.desktop
-install -Dm644 docs/Bear-built-logo.png %{buildroot}/usr/share/pixmaps/benchbear.png
+install -Dm644 docs/benchbear-icon.png %{buildroot}/usr/share/pixmaps/benchbear.png
 install -dm755 %{buildroot}/usr/share/benchbear/docs \
                %{buildroot}/usr/share/benchbear/projects \
                %{buildroot}/usr/share/benchbear/inventory \
@@ -118,7 +118,7 @@ install -m644 wiki_server.py wiki_config.py sync_api.py make_wiki.py build_wiki.
              mkdocs.example.yml README.md LICENSE %{buildroot}/usr/share/benchbear/
 cp -r configs/* %{buildroot}/usr/share/benchbear/configs/
 cp -r inventory/* %{buildroot}/usr/share/benchbear/inventory/
-install -m644 docs/Bear-built-logo.png docs/extra.css docs/extra.js \
+install -m644 docs/benchbear-icon.png docs/extra.css docs/extra.js \
              docs/index.md docs/inventory-hub.md docs/demo-project.md \
              %{buildroot}/usr/share/benchbear/docs/
 install -m644 projects/demo-project.md projects/rover.md \

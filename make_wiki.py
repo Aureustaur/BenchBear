@@ -360,8 +360,8 @@ def main():
 site_description: Interactive hardware, electronics, embedded systems, inventory, and barcode hub
 theme:
   name: material
-  logo: Bear-built-logo.png
-  favicon: Bear-built-logo.png
+  logo: benchbear-icon.png
+  favicon: benchbear-icon.png
   palette:
     scheme: slate
     primary: deep orange

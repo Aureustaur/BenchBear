@@ -93,7 +93,7 @@ jobs:
              config.example.toml mkdocs.example.yml README.md LICENSE "dist/${STAGE}/"
           chmod +x "dist/${STAGE}/wiki.sh"
           cp -r configs inventory "dist/${STAGE}/"
-          cp docs/Bear-built-logo.png docs/extra.css docs/extra.js docs/index.md \
+          cp docs/benchbear-icon.png docs/extra.css docs/extra.js docs/index.md \
              docs/inventory-hub.md docs/demo-project.md "dist/${STAGE}/docs/"
           cp projects/demo-project.md projects/rover.md "dist/${STAGE}/projects/"
           tar -C dist -czf "dist/benchbear-${TAG}-${{ matrix.platform }}.tar.gz" "${STAGE}"
@@ -112,7 +112,7 @@ jobs:
                     make_wiki.py, build_wiki.py, rebuild_accurate_docs.py, inspect_projects.py, `
                     config.example.toml, mkdocs.example.yml, README.md, LICENSE "dist\$stage\"
           Copy-Item -Recurse configs, inventory "dist\$stage\"
-          Copy-Item docs\Bear-built-logo.png, docs\extra.css, docs\extra.js, docs\index.md, `
+          Copy-Item docs\benchbear-icon.png, docs\extra.css, docs\extra.js, docs\index.md, `
                     docs\inventory-hub.md, docs\demo-project.md "dist\$stage\docs\"
           Copy-Item projects\demo-project.md, projects\rover.md "dist\$stage\projects\"
           Compress-Archive -Path "dist\$stage" -DestinationPath "dist\benchbear-$tag-${{ matrix.platform }}.zip" -Force
@@ -156,7 +156,7 @@ jobs:
              mkdocs.example.yml README.md LICENSE arch_stage/src_bundle/
           cp -r configs inventory arch_stage/src_bundle/
           mkdir -p arch_stage/src_bundle/docs arch_stage/src_bundle/projects
-          cp docs/Bear-built-logo.png docs/extra.css docs/extra.js \
+          cp docs/benchbear-icon.png docs/extra.css docs/extra.js \
              docs/index.md docs/inventory-hub.md docs/demo-project.md arch_stage/src_bundle/docs/
           cp projects/demo-project.md projects/rover.md arch_stage/src_bundle/projects/
           cp packaging/arch/PKGBUILD arch_stage/PKGBUILD

@@ -23,7 +23,7 @@ sync_runtime_files() {
           "$WORKSPACE/"
     chmod +x "$WORKSPACE/wiki.sh"
     cp -rf "$SHARE_DIR/configs" "$WORKSPACE/"
-    cp -f "$SHARE_DIR/docs/Bear-built-logo.png" \
+    cp -f "$SHARE_DIR/docs/benchbear-icon.png" \
           "$SHARE_DIR/docs/extra.css" \
           "$SHARE_DIR/docs/extra.js" \
           "$SHARE_DIR/docs/index.md" \

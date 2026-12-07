@@ -68,7 +68,7 @@ sync_files() {
 
     # 1. Sync static docs assets into the live Kodiak MkDocs workspace
     if [[ -d "$LIVE_WS" ]]; then
-        for name in extra.js extra.css inventory-hub.md index.md Bear-built-logo.png; do
+        for name in extra.js extra.css inventory-hub.md index.md benchbear-icon.png; do
             copy_if_changed "$SRC_ROOT/docs/$name" "$LIVE_WS/docs/$name"
         done
     fi

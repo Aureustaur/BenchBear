@@ -91,7 +91,7 @@ form.md-header__option {
 .md-header__button.md-logo svg {
   height: 3.35rem;
   width: auto;
-  filter: brightness(0) invert(0.95);
+  border-radius: 8px;
   transition: transform 0.15s ease;
 }
 
