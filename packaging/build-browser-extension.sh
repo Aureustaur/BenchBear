@@ -79,6 +79,14 @@ if [ "$FIREFOX_VERSION" != "$CHROME_VERSION" ]; then
     exit 1
 fi
 VERSION="$FIREFOX_VERSION"
+SIGNED_VERSIONS_FILE="$SRC_DIR/signed-versions.txt"
+
+if [ "$SIGN" -eq 1 ] && grep -qxF "$VERSION" "$SIGNED_VERSIONS_FILE" 2>/dev/null; then
+    echo "error: extension $VERSION is listed in signed-versions.txt as already signed." >&2
+    echo "AMO rejects duplicate versions. Bump both manifests to sign a new version, or remove" >&2
+    echo "the line only if addons.mozilla.org does not actually have that version." >&2
+    exit 1
+fi
 
 # Both browsers require the manifest to be named manifest.json at the extension
 # root, so each build gets its own folder with the shared scripts copied in.
@@ -155,6 +163,10 @@ if [ "$SIGN" -eq 1 ]; then
     signed_out="$OUT_DIR/send-to-benchbear-firefox-$VERSION-signed.xpi"
     mv -f "$signed_xpi" "$signed_out"
     echo "signed $signed_out"
+    if ! grep -qxF "$VERSION" "$SIGNED_VERSIONS_FILE" 2>/dev/null; then
+        printf '%s\n' "$VERSION" >> "$SIGNED_VERSIONS_FILE"
+        echo "recorded $VERSION in signed-versions.txt; commit it so future releases skip AMO."
+    fi
 fi
 
 echo

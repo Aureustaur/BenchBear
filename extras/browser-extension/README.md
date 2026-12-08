@@ -60,7 +60,9 @@ bash packaging/build-browser-extension.sh --sign
 bash packaging/build-browser-extension.sh --listed
 ```
 
-`web-ext` is used from `PATH` when installed, otherwise the script runs it through `npx`. Set `WEB_EXT_VERSION` to pin a different `web-ext` major. Bump the version in **both** manifests before every signing request: AMO rejects a version it has already signed. The release workflow signs automatically when the `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` repository secrets are set, and attaches the signed `.xpi` and the Chrome ZIP to the GitHub release.
+`web-ext` is used from `PATH` when installed, otherwise the script runs it through `npx`. Set `WEB_EXT_VERSION` to pin a different `web-ext` major. Bump the version in **both** manifests before every signing request: AMO rejects a version it has already signed.
+
+Each signed version is recorded in `signed-versions.txt`; commit that change. Versions listed there are never resubmitted, the build script refuses to sign them again, and the release workflow reuses their signed XPI from the matching `extension-v<version>` GitHub release. Remove a line only after confirming AMO does not already have that version. The release workflow signs automatically when the `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` repository secrets are set, and attaches the signed `.xpi` and the Chrome ZIP to the GitHub release.
 
 The Firefox manifest declares `data_collection_permissions` as `none`, which AMO requires for new submissions. If you ever add analytics or remote calls beyond the user's own BenchBear server, update that declaration.
 

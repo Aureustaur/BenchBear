@@ -178,30 +178,64 @@ jobs:
 
   browser-extension:
     name: Browser extension (Chrome + Firefox)
+    outputs:
+      firefox_xpi: ${{ steps.extension.outputs.firefox_xpi }}
+      extension_version: ${{ steps.extension.outputs.extension_version }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
 
       - name: Build and sign extension packages
+        id: extension
         env:
           AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
           AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -n "$AMO_JWT_ISSUER" ] && [ -n "$AMO_JWT_SECRET" ]; then
+          VERSION="$(sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([^"]*\)".*/\1/p' extras/browser-extension/manifest.firefox.json | head -n1)"
+          echo "extension_version=$VERSION" >> "$GITHUB_OUTPUT"
+
+          if grep -qxF "$VERSION" extras/browser-extension/signed-versions.txt; then
+            echo "::notice::Extension $VERSION is already signed on AMO; skipping the submission."
+            bash packaging/build-browser-extension.sh
+            if gh release download "extension-v$VERSION" --pattern '*-signed.xpi' --dir dist/extension --clobber; then
+              echo "Reusing the signed XPI from extension-v$VERSION."
+            else
+              echo "::warning::No signed XPI found in extension-v$VERSION; the Firefox asset will be omitted."
+            fi
+          elif [ -n "$AMO_JWT_ISSUER" ] && [ -n "$AMO_JWT_SECRET" ]; then
             bash packaging/build-browser-extension.sh --sign
           else
             echo "::notice::AMO_JWT_ISSUER / AMO_JWT_SECRET are not configured; the Firefox extension will not be signed or attached."
             bash packaging/build-browser-extension.sh
           fi
 
-      - name: Upload extension packages
+          xpi="dist/extension/send-to-benchbear-firefox-$VERSION-signed.xpi"
+          if [ -f "$xpi" ]; then
+            echo "firefox_xpi=true" >> "$GITHUB_OUTPUT"
+            echo "Firefox asset: $(basename "$xpi")"
+          else
+            echo "firefox_xpi=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No signed Firefox XPI will be attached to this release."
+            echo "- **Firefox extension:** omitted (no signed XPI available)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload extension packages (Chrome + Firefox)
+        if: steps.extension.outputs.firefox_xpi == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: release-browser-extension
           path: |
-            dist/extension/*.xpi
+            dist/extension/send-to-benchbear-firefox-${{ steps.extension.outputs.extension_version }}-signed.xpi
             dist/extension/send-to-benchbear-chrome-*.zip
+
+      - name: Upload extension package (Chrome only)
+        if: steps.extension.outputs.firefox_xpi != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-browser-extension
+          path: dist/extension/send-to-benchbear-chrome-*.zip
 
   publish:
     name: Publish GitHub Release
@@ -237,6 +271,10 @@ jobs:
           TAG="${{ github.event.inputs.tag }}"
           if [ -z "$TAG" ]; then TAG="${GITHUB_REF_NAME}"; fi
           bash .github/scripts/release-notes.sh "$TAG" artifacts release-notes.md
+          if [ "${{ needs.browser-extension.outputs.firefox_xpi }}" != "true" ]; then
+            EXT_VERSION="${{ needs.browser-extension.outputs.extension_version }}"
+            printf '\n> **Firefox extension:** no signed XPI is attached to this release. Extension %s was not signed again because it is already on addons.mozilla.org, or AMO signing credentials were not configured, and no signed build was available to attach. When a signed build exists, it is in the [browser extension release](https://github.com/%s/releases/tag/extension-v%s).\n' "$EXT_VERSION" "$GITHUB_REPOSITORY" "$EXT_VERSION" >> release-notes.md
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" --clobber artifacts/*.tar.gz artifacts/*.zip artifacts/*.deb artifacts/*.rpm artifacts/*.pkg.tar.zst artifacts/*.xpi artifacts/SHA256SUMS.txt
             gh release edit "$TAG" --title "BenchBear $TAG" --notes-file release-notes.md

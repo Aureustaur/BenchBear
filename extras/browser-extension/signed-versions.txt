@@ -1,0 +1,8 @@
+# Extension versions already signed on addons.mozilla.org.
+#
+# The release workflow signs the version in the manifests. A version listed
+# here is not submitted again (AMO rejects duplicate versions); its signed XPI
+# is reused from the matching extension-v<version> GitHub release when present.
+# Add a version after signing it locally, and bump both manifests before
+# signing a new one.
+1.2.0
