@@ -173,10 +173,10 @@ First stable release.
 
 - Pre-release snapshot published while the project was being separated from Kodiak.
 
-[1.5.0]: https://github.com/morganlowe/BenchBear/releases/tag/v1.5.0
-[1.4.0]: https://github.com/morganlowe/BenchBear/releases/tag/v1.4.0
-[1.3.0]: https://github.com/morganlowe/BenchBear/releases/tag/v1.3.0
-[1.2.0]: https://github.com/morganlowe/BenchBear/releases/tag/v1.2.0
-[1.1.0]: https://github.com/morganlowe/BenchBear/releases/tag/v1.1.0
-[1.0.0]: https://github.com/morganlowe/BenchBear/releases/tag/v1.0.0
-[0.2.0]: https://github.com/morganlowe/BenchBear/commit/96755f1
+[1.5.0]: https://github.com/Aureustaur/BenchBear/releases/tag/v1.5.0
+[1.4.0]: https://github.com/Aureustaur/BenchBear/releases/tag/v1.4.0
+[1.3.0]: https://github.com/Aureustaur/BenchBear/releases/tag/v1.3.0
+[1.2.0]: https://github.com/Aureustaur/BenchBear/releases/tag/v1.2.0
+[1.1.0]: https://github.com/Aureustaur/BenchBear/releases/tag/v1.1.0
+[1.0.0]: https://github.com/Aureustaur/BenchBear/releases/tag/v1.0.0
+[0.2.0]: https://github.com/Aureustaur/BenchBear/commit/96755f1

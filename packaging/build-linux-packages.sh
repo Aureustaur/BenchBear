@@ -60,7 +60,7 @@ Architecture: amd64
 Depends: python3
 Recommends: zbar-tools
 Maintainer: Aureus K'Tharr <noreply@github.com>
-Homepage: https://github.com/morganlowe/BenchBear
+Homepage: https://github.com/Aureustaur/BenchBear
 Description: Local-first hardware projects wiki, parts inventory, and barcode labels
  BenchBear combines a MkDocs Material project wiki with a Rust inventory,
  supplier, BOM cost, thermal barcode label, and Phomemo printer engine.
@@ -90,7 +90,7 @@ Version:        ${VER}
 Release:        1
 Summary:        Local-first hardware projects wiki, parts inventory, and barcode labels
 License:        GPL-3.0-only
-URL:            https://github.com/morganlowe/BenchBear
+URL:            https://github.com/Aureustaur/BenchBear
 Source0:        %{name}-%{version}.tar.gz
 Requires:       python3
 
