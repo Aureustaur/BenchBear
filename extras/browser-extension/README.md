@@ -68,6 +68,10 @@ The Firefox manifest declares `data_collection_permissions` as `none`, which AMO
 
 The extension sends to `http://127.0.0.1:8090` (BenchBear's `port_inventory`) by default. To change it, open the extension's options page (Firefox: **Add-ons → Send to BenchBear → Options**; Chrome: **Extensions → Send to BenchBear → Details → Extension options**). A LAN address asks for one extra host permission.
 
+## Privacy
+
+The extension sends page content only to the BenchBear server you configure; the developer collects nothing. Use [PRIVACY.md](PRIVACY.md) as the Chrome Web Store privacy policy URL.
+
 ## No extension?
 
 In the Add Part dialog, click **Paste HTML** and drag the **Send to BenchBear** button onto your bookmarks toolbar. That bookmarklet does the same job, but it opens a new tab each time; a bookmark on another website cannot reliably find and reuse an existing BenchBear tab.
