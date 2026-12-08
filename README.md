@@ -707,14 +707,14 @@ Report a suspected vulnerability privately through [GitHub Security Advisories](
 
 ## License & Acknowledgements
 
-Copyright © 2026 **Morgan Lowe** (Aureus K'Tharr). Licensed under the **[GNU General Public License v3.0](LICENSE)** (`GPL-3.0-only`).
+Copyright © 2026 **Aureus K'Tharr** (Aureus K'Tharr). Licensed under the **[GNU General Public License v3.0](LICENSE)** (`GPL-3.0-only`).
 
 <details>
 <summary><strong>View Full Acknowledgements, AI Collaborators &amp; Open-Source Stack (Click to expand)</strong></summary>
 <br />
 
 ### Primary Author & Systems Architecture
-* **Morgan Lowe** — Creator, systems architecture, workbench data model, thermal label engine, multi-platform packaging, and engineering direction.
+* **Aureus K'Tharr** — Creator, systems architecture, workbench data model, thermal label engine, multi-platform packaging, and engineering direction.
 * **Aureus K'Tharr** — Testing, packaging, and UI engineering.
 
 ### AI Model Collaborators
@@ -749,6 +749,6 @@ Copyright © 2026 **Morgan Lowe** (Aureus K'Tharr). Licensed under the **[GNU Ge
     <source media="(prefers-color-scheme: light)" srcset="assets/bear-built-logo-light.png" />
     <img src="assets/bear-built-logo-dark.png" alt="Bear Built" width="180" />
   </picture>
-  <p><strong>Created and Engineered by Morgan Lowe</strong></p>
+  <p><strong>Created and Engineered by Aureus K'Tharr</strong></p>
   <p><a href="#readme-top">↑ Back to top</a></p>
 </div>
