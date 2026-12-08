@@ -237,9 +237,9 @@ issues_url="${repo_url}/issues"
   printf 'The macOS and Windows builds are unsigned. On macOS first launch, clear quarantine with `xattr -dr com.apple.quarantine .` inside the extracted folder. See the [install notes](%s) for details.\n\n' "$install_url"
 
   printf '## Related projects\n\n'
-  printf 'ImageBear is the raster and vector image editor in the Bear Built family at [github.com/morganlowe/ImageBear](https://github.com/morganlowe/ImageBear).\n'
-  printf 'InkBear is the painting-focused companion at [github.com/morganlowe/InkBear](https://github.com/morganlowe/InkBear).\n'
-  printf 'CutBear is the sign-vinyl cutting companion at [github.com/morganlowe/CutBear](https://github.com/morganlowe/CutBear).\n\n'
+  printf 'ImageBear is the raster and vector image editor in the Bear Built family at [github.com/Aureustaur/ImageBear](https://github.com/Aureustaur/ImageBear).\n'
+  printf 'InkBear is the painting-focused companion at [github.com/Aureustaur/InkBear](https://github.com/Aureustaur/InkBear).\n'
+  printf 'CutBear is the sign-vinyl cutting companion at [github.com/Aureustaur/CutBear](https://github.com/Aureustaur/CutBear).\n\n'
   printf -- '---\n\n'
 
   printf '## Changes\n\n'

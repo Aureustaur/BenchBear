@@ -6,13 +6,13 @@
 
   **Local-first hardware projects wiki, parts inventory, BOMs, and thermal barcode labels in Rust. No account, no cloud lock-in, no nonsense.**
 
-  [![Version: v1.5.0](https://img.shields.io/badge/Version-v1.5.0-success.svg)](https://github.com/morganlowe/BenchBear/releases)
+  [![Version: v1.5.0](https://img.shields.io/badge/Version-v1.5.0-success.svg)](https://github.com/Aureustaur/BenchBear/releases)
   [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
   [![Platform: Linux | Windows | macOS](https://img.shields.io/badge/Platform-Linux_%7C_Windows_%7C_macOS-orange.svg)](#install)
   [![Stack: Rust | SQLite | MkDocs](https://img.shields.io/badge/Stack-Rust_%7C_SQLite_%7C_MkDocs-red.svg)](#architecture)
   [![Local-First: No Account | No Telemetry](https://img.shields.io/badge/Local--First-No_Account_%7C_No_Telemetry-success.svg)](#why-benchbear)
 
-  [**Releases**](https://github.com/morganlowe/BenchBear/releases) · [**Report Bug**](https://github.com/morganlowe/BenchBear/issues) · [**Request Feature**](https://github.com/morganlowe/BenchBear/issues) · [**Security**](SECURITY.md)
+  [**Releases**](https://github.com/Aureustaur/BenchBear/releases) · [**Report Bug**](https://github.com/Aureustaur/BenchBear/issues) · [**Request Feature**](https://github.com/Aureustaur/BenchBear/issues) · [**Security**](SECURITY.md)
 
   ---
 
@@ -31,14 +31,14 @@ Everything stays in plain files inside one portable folder (`data/` SQLite DB, J
 
 ## Bear Built Ecosystem
 
-BenchBear originated as [Kodiak](https://github.com/morganlowe/BenchBear#mcp-server--kodiak-integration)'s local `ProjectsWiki` and sits alongside the Bear Built desktop creative tools — each maintained as an independent local-first repository with its own releases:
+BenchBear originated as [Kodiak](https://github.com/Aureustaur/BenchBear#mcp-server--kodiak-integration)'s local `ProjectsWiki` and sits alongside the Bear Built desktop creative tools — each maintained as an independent local-first repository with its own releases:
 
 | Application | Focus | Repository |
 | :--- | :--- | :--- |
 | **BenchBear** | Hardware project wiki, parts inventory, BOMs, and driverless thermal barcode labels | **This repository** |
-| **[ImageBear](https://github.com/morganlowe/ImageBear)** | Raster and vector image editing, text, layer styles, and animation (`editor-core`) | `morganlowe/ImageBear` |
-| **[InkBear](https://github.com/morganlowe/InkBear)** | Layer-based painting and illustration studio built on `editor-core` | `morganlowe/InkBear` |
-| **[CutBear](https://github.com/morganlowe/CutBear)** | Sign-vinyl cutting, nesting, preflight, and HP-GL / GP-GL / DMPL plotter output | `morganlowe/CutBear` |
+| **[ImageBear](https://github.com/Aureustaur/ImageBear)** | Raster and vector image editing, text, layer styles, and animation (`editor-core`) | `Aureustaur/ImageBear` |
+| **[InkBear](https://github.com/Aureustaur/InkBear)** | Layer-based painting and illustration studio built on `editor-core` | `Aureustaur/InkBear` |
+| **[CutBear](https://github.com/Aureustaur/CutBear)** | Sign-vinyl cutting, nesting, preflight, and HP-GL / GP-GL / DMPL plotter output | `Aureustaur/CutBear` |
 
 ---
 
@@ -193,16 +193,16 @@ BenchBear/
 
 ### Prebuilt Releases
 
-Download ready-to-run `v1.5.0` builds from the [**GitHub Releases**](https://github.com/morganlowe/BenchBear/releases) page (see [release-notes/v1.5.0.md](release-notes/v1.5.0.md) for full release highlights):
+Download ready-to-run `v1.5.0` builds from the [**GitHub Releases**](https://github.com/Aureustaur/BenchBear/releases) page (see [release-notes/v1.5.0.md](release-notes/v1.5.0.md) for full release highlights):
 
 | Platform | Asset | Install / Run |
 | :--- | :--- | :--- |
-| Windows x64 | [`benchbear-v1.5.0-windows-x86_64.zip`](https://github.com/morganlowe/BenchBear/releases/download/v1.5.0/benchbear-v1.5.0-windows-x86_64.zip) | Extract, then run `benchbear.bat` (or `benchbear.exe serve`) |
-| macOS Apple Silicon | [`benchbear-v1.5.0-macos-arm64.tar.gz`](https://github.com/morganlowe/BenchBear/releases/download/v1.5.0/benchbear-v1.5.0-macos-arm64.tar.gz) | Extract, clear quarantine, then run `./wiki.sh start` |
-| Arch Linux | [`benchbear-1.5.0-1-x86_64.pkg.tar.zst`](https://github.com/morganlowe/BenchBear/releases/download/v1.5.0/benchbear-1.5.0-1-x86_64.pkg.tar.zst) | `sudo pacman -U benchbear-1.5.0-1-x86_64.pkg.tar.zst` |
-| Debian / Ubuntu / Mint | [`benchbear_1.5.0_amd64.deb`](https://github.com/morganlowe/BenchBear/releases/download/v1.5.0/benchbear_1.5.0_amd64.deb) | `sudo apt install ./benchbear_1.5.0_amd64.deb` |
-| Fedora / RHEL / openSUSE | [`benchbear-1.5.0-1.x86_64.rpm`](https://github.com/morganlowe/BenchBear/releases/download/v1.5.0/benchbear-1.5.0-1.x86_64.rpm) | `sudo dnf install ./benchbear-1.5.0-1.x86_64.rpm` |
-| Portable Linux x86_64 | [`benchbear-v1.5.0-linux-x86_64.tar.gz`](https://github.com/morganlowe/BenchBear/releases/download/v1.5.0/benchbear-v1.5.0-linux-x86_64.tar.gz) | Extract, then run `./wiki.sh start` |
+| Windows x64 | [`benchbear-v1.5.0-windows-x86_64.zip`](https://github.com/Aureustaur/BenchBear/releases/download/v1.5.0/benchbear-v1.5.0-windows-x86_64.zip) | Extract, then run `benchbear.bat` (or `benchbear.exe serve`) |
+| macOS Apple Silicon | [`benchbear-v1.5.0-macos-arm64.tar.gz`](https://github.com/Aureustaur/BenchBear/releases/download/v1.5.0/benchbear-v1.5.0-macos-arm64.tar.gz) | Extract, clear quarantine, then run `./wiki.sh start` |
+| Arch Linux | [`benchbear-1.5.0-1-x86_64.pkg.tar.zst`](https://github.com/Aureustaur/BenchBear/releases/download/v1.5.0/benchbear-1.5.0-1-x86_64.pkg.tar.zst) | `sudo pacman -U benchbear-1.5.0-1-x86_64.pkg.tar.zst` |
+| Debian / Ubuntu / Mint | [`benchbear_1.5.0_amd64.deb`](https://github.com/Aureustaur/BenchBear/releases/download/v1.5.0/benchbear_1.5.0_amd64.deb) | `sudo apt install ./benchbear_1.5.0_amd64.deb` |
+| Fedora / RHEL / openSUSE | [`benchbear-1.5.0-1.x86_64.rpm`](https://github.com/Aureustaur/BenchBear/releases/download/v1.5.0/benchbear-1.5.0-1.x86_64.rpm) | `sudo dnf install ./benchbear-1.5.0-1.x86_64.rpm` |
+| Portable Linux x86_64 | [`benchbear-v1.5.0-linux-x86_64.tar.gz`](https://github.com/Aureustaur/BenchBear/releases/download/v1.5.0/benchbear-v1.5.0-linux-x86_64.tar.gz) | Extract, then run `./wiki.sh start` |
 
 ### Requirements
 
@@ -291,7 +291,7 @@ Get-FileHash .\benchbear-v1.5.0-windows-x86_64.zip -Algorithm SHA256
 Requires Rust 1.75+, Cargo, and Python 3.9+ (for the MkDocs Wiki frontend):
 
 ```bash
-git clone https://github.com/morganlowe/BenchBear.git
+git clone https://github.com/Aureustaur/BenchBear.git
 cd BenchBear
 cargo test --locked
 cargo build --release --locked
@@ -656,7 +656,7 @@ USB printer class nodes (`/dev/usb/lp*`) and serial nodes (`/dev/ttyACM*`) norma
 <summary><strong>Can I use BenchBear alongside ImageBear, InkBear, CutBear, and Kodiak?</strong></summary>
 <br />
 
-Yes. BenchBear keeps your hardware BOMs, pinouts, and bin labels organized in one folder while [ImageBear](https://github.com/morganlowe/ImageBear), [InkBear](https://github.com/morganlowe/InkBear), and [CutBear](https://github.com/morganlowe/CutBear) handle artwork, illustration, and vinyl cutting — and Kodiak compatibility remains built in via `MIGRATION.md` and `scripts/sync_to_kodiak.sh`.
+Yes. BenchBear keeps your hardware BOMs, pinouts, and bin labels organized in one folder while [ImageBear](https://github.com/Aureustaur/ImageBear), [InkBear](https://github.com/Aureustaur/InkBear), and [CutBear](https://github.com/Aureustaur/CutBear) handle artwork, illustration, and vinyl cutting — and Kodiak compatibility remains built in via `MIGRATION.md` and `scripts/sync_to_kodiak.sh`.
 
 </details>
 
@@ -691,7 +691,7 @@ Yes. BenchBear keeps your hardware BOMs, pinouts, and bin labels organized in on
 
 ## Contributing
 
-Bug reports, hardware label profiles, and pull requests are welcome at [github.com/morganlowe/BenchBear](https://github.com/morganlowe/BenchBear).
+Bug reports, hardware label profiles, and pull requests are welcome at [github.com/Aureustaur/BenchBear](https://github.com/Aureustaur/BenchBear).
 
 1. Fork the repository and create a feature branch.
 2. Keep emojis out of source code, scripts, UI strings, and documentation.
@@ -701,7 +701,7 @@ Bug reports, hardware label profiles, and pull requests are welcome at [github.c
 
 BenchBear has no account system, telemetry, or cloud backend. All HTTP services (`:8000`, `:8765`, `:8090`) bind to loopback by default, the URL scraper enforces strict SSRF checks blocking local/private/CGNAT/ULA addresses, and the on-demand GitHub Releases check sends no inventory or project data.
 
-Report a suspected vulnerability privately through [GitHub Security Advisories](https://github.com/morganlowe/BenchBear/security/advisories/new). See [SECURITY.md](SECURITY.md) for supported versions and scope.
+Report a suspected vulnerability privately through [GitHub Security Advisories](https://github.com/Aureustaur/BenchBear/security/advisories/new). See [SECURITY.md](SECURITY.md) for supported versions and scope.
 
 ---
 
