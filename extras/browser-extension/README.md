@@ -1,6 +1,8 @@
 # Send to BenchBear (Chrome & Firefox extension)
 
-Adds a toolbar button, a right-click menu item, and the shortcut **Alt+Shift+B**. Each one sends the product page you have open to BenchBear and opens **Add Part** with the fields already filled in.
+Adds a toolbar button, a right-click menu item, and a configurable shortcut. Each one sends the product page you have open to BenchBear and opens **Add Part** with the fields already filled in.
+
+Firefox uses **Alt+Shift+B** by default. Chrome reserves that shortcut, so assign your own at `chrome://extensions/shortcuts`. The toolbar button and right-click menu work without a shortcut.
 
 It works on Amazon and other stores that block BenchBear's own fetch, because it sends the page your browser already loaded.
 
@@ -25,6 +27,8 @@ Release Firefox only installs extensions signed by Mozilla.
 **Load unpacked (no signing needed):** open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and pick `dist/extension/chrome`. Reload the extension from that page after changing its source.
 
 **Chrome Web Store:** upload `dist/extension/send-to-benchbear-chrome-<version>.zip` in the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole). Google signs store installs; Chrome stable does not accept self-signed `.crx` files, so the store is how a normal Chrome install is signed and distributed.
+
+**Shortcut:** Chrome reserves **Alt+Shift+B**, so it cannot use that shortcut. Open `chrome://extensions/shortcuts` and assign a shortcut to **Send to BenchBear**.
 
 Chrome uses Manifest V3 and Firefox uses Manifest V2, both built from the same shared `background.js`, `options.html`, and icons.
 

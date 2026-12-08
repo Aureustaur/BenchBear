@@ -28,7 +28,7 @@ BenchBear is a free, open-source, local-first app for hardware projects and part
 
 HOW IT WORKS
 - Open a product page on a store such as Amazon, Adafruit, SparkFun, LCSC, or DigiKey.
-- Click the Send to BenchBear toolbar button, right-click and choose "Send page to BenchBear", or press Alt+Shift+B.
+- Click the Send to BenchBear toolbar button, right-click and choose "Send page to BenchBear", or use your shortcut. Chrome reserves Alt+Shift+B, so set a shortcut at chrome://extensions/shortcuts.
 - BenchBear opens Add Part with the product name, price, supplier, image, and other fields filled in from the page your browser already loaded.
 
 MADE FOR REPEAT USE
@@ -75,7 +75,7 @@ Send the page the user is viewing to the user's locally running BenchBear invent
 
 | Permission | Justification |
 | :--- | :--- |
-| `activeTab` | Reads the current product page only after the user clicks the toolbar button, uses the context menu, or presses the shortcut. Without it the extension cannot capture the page the user chose. |
+| `activeTab` | Reads the current product page only after the user clicks the toolbar button, uses the context menu, or uses the assigned shortcut. Without it the extension cannot capture the page the user chose. |
 | `scripting` | Runs a one-time function in the active tab, only after that user action, to collect the page URL and HTML for the user's local BenchBear server. |
 | `storage` | Saves the user's BenchBear server address locally so they do not re-enter it. |
 | `contextMenus` | Provides the right-click "Send page to BenchBear" action. |

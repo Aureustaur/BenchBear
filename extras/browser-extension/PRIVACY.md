@@ -6,7 +6,7 @@ Send to BenchBear is a browser extension for Chrome and Firefox. It sends the pa
 
 ## What the extension does with page data
 
-When you click the toolbar button, choose **Send page to BenchBear** from the right-click menu, or press **Alt+Shift+B**, the extension reads the current page's address and HTML and sends them to the BenchBear server configured in its options. By default that is `http://127.0.0.1:8090`, on your own computer.
+When you click the toolbar button, choose **Send page to BenchBear** from the right-click menu, or use the extension shortcut, the extension reads the current page's address and HTML and sends them to the BenchBear server configured in its options. Firefox uses **Alt+Shift+B** by default; Chrome reserves that shortcut, so assign one at `chrome://extensions/shortcuts`. By default the server is `http://127.0.0.1:8090`, on your own computer.
 
 The extension developer does not receive, collect, store, sell, or share this data. There are no analytics, telemetry, advertising, accounts, or developer-operated servers. Page content goes only to the BenchBear instance you control.
 

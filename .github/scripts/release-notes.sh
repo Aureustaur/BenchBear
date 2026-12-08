@@ -251,7 +251,7 @@ chrome_name=""
     if [ -n "$chrome_name" ]; then
       printf -- '- **Chrome 102+:** download [`%s`](%s/releases/download/%s/%s), unzip it, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the unzipped folder.\n' "$chrome_name" "$repo_url" "$tag" "$chrome_name"
     fi
-    printf -- '- **Use it:** click the toolbar button, right-click the page and choose **Send page to BenchBear**, or press **Alt+Shift+B**. It sends to `http://127.0.0.1:8090` by default; change that in the extension options.\n\n'
+    printf -- '- **Use it:** click the toolbar button, right-click the page and choose **Send page to BenchBear**, or use a shortcut. Firefox uses **Alt+Shift+B** by default. Chrome reserves that shortcut, so assign one at `chrome://extensions/shortcuts`. It sends to `http://127.0.0.1:8090` by default; change that in the extension options.\n\n'
   fi
 
   printf '## Related projects\n\n'

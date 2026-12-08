@@ -206,7 +206,7 @@ Download ready-to-run `v1.7.0` builds from the [**GitHub Releases**](https://git
 
 ### Browser Extension (optional)
 
-[**Send to BenchBear**](extras/browser-extension/README.md) adds a toolbar button, a right-click item, and the **Alt+Shift+B** shortcut that sends the product page you are already viewing into **Add Part**. It reuses an open BenchBear tab instead of opening a new one, so filters and scroll position stay put, and it asks before replacing an unsaved part form.
+[**Send to BenchBear**](extras/browser-extension/README.md) adds a toolbar button, a right-click item, and a configurable shortcut that sends the product page you are already viewing into **Add Part**. Firefox uses **Alt+Shift+B** by default; Chrome reserves that shortcut, so assign one at `chrome://extensions/shortcuts`. It reuses an open BenchBear tab instead of opening a new one, so filters and scroll position stay put, and it asks before replacing an unsaved part form.
 
 Both browsers are supported. When the AMO signing secrets are configured, each release attaches a Mozilla-signed Firefox build (`.xpi`) plus a Chrome Web Store package (`.zip`); Chrome can also load the unpacked build for development. See [extras/browser-extension/README.md](extras/browser-extension/README.md) for install, build, and signing steps.
 
