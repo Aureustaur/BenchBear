@@ -845,13 +845,11 @@ class SyncAPIHandler(http.server.BaseHTTPRequestHandler):
 
         try:
             before_count = len(load_json_file(PROJECTS_JSON, []))
-            scripts = [MAKE_WIKI_SCRIPT, INSPECT_SCRIPT, REBUILD_SCRIPT, MAKE_WIKI_SCRIPT]
+            scripts = [INSPECT_SCRIPT, REBUILD_SCRIPT, MAKE_WIKI_SCRIPT]
             outputs = []
-            errors = []
-            ok = True
+            warnings = []
+            error = None
             for script in scripts:
-                if not os.path.isfile(script):
-                    continue
                 proc = subprocess.run(
                     [sys.executable, script],
                     cwd=WIKI_DIR,
@@ -862,18 +860,21 @@ class SyncAPIHandler(http.server.BaseHTTPRequestHandler):
                 if (proc.stdout or "").strip():
                     outputs.append((proc.stdout or "").strip())
                 if proc.returncode != 0:
-                    errors.append(f"{os.path.basename(script)}: {(proc.stderr or proc.stdout or '').strip()}")
-                    ok = False
-                    break
+                    failure = f"{os.path.basename(script)}: {(proc.stderr or proc.stdout or '').strip()}"
+                    if script == MAKE_WIKI_SCRIPT:
+                        error = failure
+                        break
+                    warnings.append(failure)
             after_count = len(load_json_file(PROJECTS_JSON, []))
             payload = {
-                "ok": ok,
+                "ok": error is None,
                 "projects_count": after_count,
                 "added_count": max(0, after_count - before_count),
                 "output": "\n".join(outputs),
-                "error": "\n".join(errors) if errors else None,
+                "warnings": warnings,
+                "error": error,
             }
-            self._send_cors_headers(200 if ok else 500, extra_headers={"Cache-Control": "no-store"})
+            self._send_cors_headers(200 if error is None else 500, extra_headers={"Cache-Control": "no-store"})
             self.wfile.write(json.dumps(payload).encode("utf-8"))
         except Exception as exc:
             self._send_cors_headers(500, extra_headers={"Cache-Control": "no-store"})
