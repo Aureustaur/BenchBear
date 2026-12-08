@@ -38,6 +38,8 @@ WIKI_DIR = os.path.dirname(os.path.abspath(__file__))
 WORKSPACE_DIR = str(ensure_workspace_ready())
 MAKE_WIKI_SCRIPT = os.path.join(WIKI_DIR, "make_wiki.py")
 BUILD_WIKI_SCRIPT = os.path.join(WIKI_DIR, "build_wiki.py")
+INSPECT_SCRIPT = os.path.join(WIKI_DIR, "inspect_projects.py")
+REBUILD_SCRIPT = os.path.join(WIKI_DIR, "rebuild_accurate_docs.py")
 PROJECTS_JSON = os.path.join(WORKSPACE_DIR, "docs", "projects.json")
 INV_PATH = os.path.join(WORKSPACE_DIR, "projects_inventory.json")
 SERVICE_FILE = os.path.expanduser("~/.config/systemd/user/benchbear.service")
@@ -843,21 +845,33 @@ class SyncAPIHandler(http.server.BaseHTTPRequestHandler):
 
         try:
             before_count = len(load_json_file(PROJECTS_JSON, []))
-            proc = subprocess.run(
-                [sys.executable, MAKE_WIKI_SCRIPT],
-                cwd=WIKI_DIR,
-                capture_output=True,
-                text=True,
-                timeout=300,
-            )
+            scripts = [MAKE_WIKI_SCRIPT, INSPECT_SCRIPT, REBUILD_SCRIPT, MAKE_WIKI_SCRIPT]
+            outputs = []
+            errors = []
+            ok = True
+            for script in scripts:
+                if not os.path.isfile(script):
+                    continue
+                proc = subprocess.run(
+                    [sys.executable, script],
+                    cwd=WIKI_DIR,
+                    capture_output=True,
+                    text=True,
+                    timeout=300,
+                )
+                if (proc.stdout or "").strip():
+                    outputs.append((proc.stdout or "").strip())
+                if proc.returncode != 0:
+                    errors.append(f"{os.path.basename(script)}: {(proc.stderr or proc.stdout or '').strip()}")
+                    ok = False
+                    break
             after_count = len(load_json_file(PROJECTS_JSON, []))
-            ok = proc.returncode == 0
             payload = {
                 "ok": ok,
                 "projects_count": after_count,
                 "added_count": max(0, after_count - before_count),
-                "output": (proc.stdout or "").strip(),
-                "error": (proc.stderr or "").strip() if not ok else None,
+                "output": "\n".join(outputs),
+                "error": "\n".join(errors) if errors else None,
             }
             self._send_cors_headers(200 if ok else 500, extra_headers={"Cache-Control": "no-store"})
             self.wfile.write(json.dumps(payload).encode("utf-8"))

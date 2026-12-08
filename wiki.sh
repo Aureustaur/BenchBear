@@ -203,6 +203,9 @@ sync_catalog() {
         "$RUST_BIN" --wiki-root "$WORKSPACE_DIR" --data-dir "$DATA_DIR" export >/dev/null || true
     fi
     "$python_bin" "$WIKI_DIR/make_wiki.py" >/dev/null
+    "$python_bin" "$WIKI_DIR/inspect_projects.py" >/dev/null || true
+    "$python_bin" "$WIKI_DIR/rebuild_accurate_docs.py" >/dev/null || true
+    "$python_bin" "$WIKI_DIR/make_wiki.py" >/dev/null
 }
 
 build_documentation() {
