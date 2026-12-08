@@ -59,7 +59,7 @@ Priority: optional
 Architecture: amd64
 Depends: python3
 Recommends: zbar-tools
-Maintainer: Aureus K'Tharr <noreply@github.com>
+Maintainer: Aureus K'Tharr <space-bear-taur@proton.me>
 Homepage: https://github.com/Aureustaur/BenchBear
 Description: Local-first hardware projects wiki, parts inventory, and barcode labels
  BenchBear combines a MkDocs Material project wiki with a Rust inventory,

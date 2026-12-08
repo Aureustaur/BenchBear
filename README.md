@@ -707,14 +707,14 @@ Report a suspected vulnerability privately through [GitHub Security Advisories](
 
 ## License & Acknowledgements
 
-Copyright © 2026 **Aureus K'Tharr** (Aureus K'Tharr). Licensed under the **[GNU General Public License v3.0](LICENSE)** (`GPL-3.0-only`).
+Copyright © 2026 **Morgan Lowe** (Aureus K'Tharr). Licensed under the **[GNU General Public License v3.0](LICENSE)** (`GPL-3.0-only`).
 
 <details>
 <summary><strong>View Full Acknowledgements, AI Collaborators &amp; Open-Source Stack (Click to expand)</strong></summary>
 <br />
 
 ### Primary Author & Systems Architecture
-* **Aureus K'Tharr** — Creator, systems architecture, workbench data model, thermal label engine, multi-platform packaging, and engineering direction.
+* **Morgan Lowe** — Creator, systems architecture, workbench data model, thermal label engine, multi-platform packaging, and engineering direction.
 * **Aureus K'Tharr** — Testing, packaging, and UI engineering.
 
 ### AI Model Collaborators
