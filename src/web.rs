@@ -6,6 +6,7 @@ use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use base64::Engine;
 use serde::Deserialize;
+use std::collections::HashMap;
 use std::sync::Arc;
 use tower_http::cors::{Any, CorsLayer};
 
@@ -30,13 +31,20 @@ pub struct AppState {
     pub cfg: AppConfig,
     pub update_cache:
         Arc<tokio::sync::Mutex<Option<(std::time::Instant, update::UpdateCheckResult)>>>,
+    /// Product pages pushed from the user's own browser (bookmarklet / browser
+    /// extension), parsed and parked until the Add Part dialog picks them up.
+    pub captures: Arc<tokio::sync::Mutex<HashMap<String, (std::time::Instant, ProductUrlDraft)>>>,
 }
+
+const CAPTURE_TTL: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+const CAPTURE_MAX_BYTES: usize = 24 * 1024 * 1024;
 
 pub async fn run_server(host: String, port: u16, cfg: AppConfig, db: Arc<Database>) -> Result<()> {
     let state = AppState {
         db,
         cfg: cfg.clone(),
         update_cache: Arc::new(tokio::sync::Mutex::new(None)),
+        captures: Arc::new(tokio::sync::Mutex::new(HashMap::new())),
     };
 
     let cors = CorsLayer::new()
@@ -59,6 +67,11 @@ pub async fn run_server(host: String, port: u16, cfg: AppConfig, db: Arc<Databas
             "/api/parts/fetch-url",
             post(fetch_url_handler).layer(DefaultBodyLimit::max(8 * 1024 * 1024)),
         )
+        .route(
+            "/api/capture",
+            post(capture_page_handler).layer(DefaultBodyLimit::max(CAPTURE_MAX_BYTES)),
+        )
+        .route("/api/capture/:id", get(get_capture_handler))
         .route("/api/parts/next-sku", get(next_sku_handler))
         .route("/api/parts/audit-categories", get(audit_categories_handler))
         .route("/api/parts/reclassify", post(reclassify_parts_handler))
@@ -1261,6 +1274,138 @@ async fn fetch_url_handler(
         }
         .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e.to_string()))?;
     Ok(Json(draft))
+}
+
+#[derive(Deserialize)]
+struct CaptureJsonReq {
+    url: String,
+    html: String,
+}
+
+fn new_capture_id() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+    format!("{:x}{:04x}", nanos, n & 0xffff)
+}
+
+/// Receives a product page the user already has open in their own browser.
+/// - `multipart/form-data` or urlencoded form (bookmarklet): redirects to the UI.
+/// - JSON (Firefox extension): returns `{ id, open_url }`.
+async fn capture_page_handler(
+    State(st): State<AppState>,
+    headers: axum::http::HeaderMap,
+    request: axum::extract::Request,
+) -> Response {
+    let ct = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let is_form = ct.starts_with("multipart/form-data")
+        || ct.starts_with("application/x-www-form-urlencoded");
+
+    let parsed: std::result::Result<(String, String), String> = async {
+        if ct.starts_with("multipart/form-data") {
+            let mut mp = Multipart::from_request(request, &st)
+                .await
+                .map_err(|e| e.to_string())?;
+            let (mut url, mut html) = (String::new(), String::new());
+            while let Some(field) = mp.next_field().await.map_err(|e| e.to_string())? {
+                let name = field.name().unwrap_or("").to_string();
+                let text = field.text().await.map_err(|e| e.to_string())?;
+                match name.as_str() {
+                    "url" => url = text,
+                    "html" => html = text,
+                    _ => {}
+                }
+            }
+            Ok((url, html))
+        } else {
+            let body = axum::body::to_bytes(request.into_body(), CAPTURE_MAX_BYTES)
+                .await
+                .map_err(|e| e.to_string())?;
+            if is_form {
+                let mut url = String::new();
+                let mut html = String::new();
+                for (k, v) in reqwest::Url::parse("http://x/")
+                    .map(|mut u| {
+                        u.set_query(Some(&String::from_utf8_lossy(&body)));
+                        u.query_pairs()
+                            .map(|(k, v)| (k.into_owned(), v.into_owned()))
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default()
+                {
+                    match k.as_str() {
+                        "url" => url = v,
+                        "html" => html = v,
+                        _ => {}
+                    }
+                }
+                Ok((url, html))
+            } else {
+                let req: CaptureJsonReq =
+                    serde_json::from_slice(&body).map_err(|e| format!("Invalid JSON: {}", e))?;
+                Ok((req.url, req.html))
+            }
+        }
+    }
+    .await;
+
+    let result = parsed.and_then(|(url, html)| {
+        if html.trim().is_empty() {
+            return Err("No page HTML was received".to_string());
+        }
+        scrape::parse_product_html(&url, &html, &st.db).map_err(|e| e.to_string())
+    });
+
+    match result {
+        Ok(draft) => {
+            let id = new_capture_id();
+            {
+                let mut caps = st.captures.lock().await;
+                caps.retain(|_, (t, _)| t.elapsed() < CAPTURE_TTL);
+                caps.insert(id.clone(), (std::time::Instant::now(), draft));
+            }
+            let open_url = format!("/?capture={}", id);
+            if is_form {
+                axum::response::Redirect::to(&open_url).into_response()
+            } else {
+                Json(serde_json::json!({ "id": id, "open_url": open_url })).into_response()
+            }
+        }
+        Err(msg) => {
+            if is_form {
+                let q: String =
+                    reqwest::Url::parse_with_params("http://x/", &[("capture_error", &msg)])
+                        .ok()
+                        .and_then(|u| u.query().map(str::to_string))
+                        .unwrap_or_default();
+                axum::response::Redirect::to(&format!("/?{}", q)).into_response()
+            } else {
+                err_resp(StatusCode::BAD_REQUEST, msg).into_response()
+            }
+        }
+    }
+}
+
+async fn get_capture_handler(
+    State(st): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+) -> ApiResult<Json<ProductUrlDraft>> {
+    let mut caps = st.captures.lock().await;
+    caps.retain(|_, (t, _)| t.elapsed() < CAPTURE_TTL);
+    caps.remove(&id).map(|(_, d)| Json(d)).ok_or_else(|| {
+        err_resp(
+            StatusCode::NOT_FOUND,
+            "Capture expired or already used. Send the page again.",
+        )
+    })
 }
 
 async fn serve_image_handler(

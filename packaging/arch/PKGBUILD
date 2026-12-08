@@ -1,6 +1,6 @@
 # Maintainer: Aureus K'Tharr
 pkgname=benchbear
-pkgver=1.5.1
+pkgver=1.6.0
 pkgrel=1
 pkgdesc="Local-first hardware projects wiki, parts inventory, BOMs, and thermal barcode engine"
 arch=('x86_64')

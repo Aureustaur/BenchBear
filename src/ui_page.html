@@ -588,6 +588,11 @@ html[data-bb-theme="light"] .btn-ghost-danger:hover{background:rgba(185,28,28,0.
             <textarea id="pfImportHtml" rows="3" placeholder="Paste full page HTML source here (auto-parses on paste)..." style="flex:1;font-family:var(--mono);font-size:.78rem" onpaste="setTimeout(parsePartFromHtml, 40)"></textarea>
             <button type="button" id="pfParseHtmlBtn" class="btn-primary" onclick="parsePartFromHtml()">Parse HTML</button>
           </div>
+          <div style="font-size:.79rem;color:var(--muted);margin-top:6px">
+            One-click instead: drag
+            <a id="pfBookmarkletLink" href="#" class="btn-sm" style="display:inline-block;text-decoration:none;cursor:grab" title="Drag me to your bookmarks toolbar" onclick="event.preventDefault();alert('Drag this button onto your bookmarks toolbar. Then, on any product page, click the bookmark to send the page to BenchBear.')">Send to BenchBear</a>
+            to your bookmarks toolbar, then click it on any product page (Amazon included). Chrome and Firefox toolbar extensions are in the <a href="https://github.com/Aureustaur/BenchBear/releases/latest" target="_blank" rel="noopener">release assets</a> (source: <code>extras/browser-extension</code>).
+          </div>
         </div>
         <div class="cost-calc-bar">
           <div class="cost-calc-field">
@@ -2251,6 +2256,15 @@ function normalizeUrlForDup(u) {
   return raw.replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "");
 }
 
+// Host platforms / dev boards that listings mention for compatibility
+// ("for Arduino Mega2560 ESP32 STM32"). They are not the part's own model,
+// so they must not count as a "Same model" duplicate match.
+const DUP_PLATFORM_TOKENS = new Set([
+  "esp32", "esp8266", "esp32s", "esp-32", "esp-12e", "esp-12f", "esp01", "esp-01",
+  "stm32", "mega2560", "atmega2560", "mega328", "uno-r3", "unor3", "nano33",
+  "rpi4", "rpi5", "pi3b", "pi4b", "pi5b", "pico2", "pico-w", "d1mini", "teensy4"
+]);
+
 function extractModelTokens(text) {
   const unitRe = /^\d+(?:\.\d+)?(?:v|mv|a|ma|w|mw|ohm|k|m|hz|khz|mhz|ghz|mm|cm|in|inch|bit|mb|kb|gb|pcs|pc|ch|way|pin|pins|uf|nf|pf|uh|mh|db|dbm|km)$/i;
   const dimRe = /^\d+x\d+$/i;
@@ -2260,6 +2274,7 @@ function extractModelTokens(text) {
     if (tok.length < 4) continue;
     if (!/[a-z]/.test(tok) || !/\d/.test(tok)) continue;
     if (unitRe.test(tok) || dimRe.test(tok)) continue;
+    if (DUP_PLATFORM_TOKENS.has(tok)) continue;
     out.add(tok);
   }
   return out;
@@ -4064,8 +4079,66 @@ function toggleHubTheme() {
   });
 })();
 
+function buildBookmarkletHref() {
+  const action = window.location.origin + "/api/capture";
+  const js = `(()=>{try{const f=document.createElement('form');f.method='POST';f.action=${JSON.stringify(action)};f.target='_blank';f.enctype='multipart/form-data';f.acceptCharset='utf-8';f.style.display='none';const a=(n,v)=>{const t=document.createElement('textarea');t.name=n;t.value=v;f.appendChild(t)};a('url',location.href);a('html','<!DOCTYPE html>'+document.documentElement.outerHTML);document.body.appendChild(f);f.submit();setTimeout(()=>f.remove(),1000)}catch(e){alert('BenchBear capture failed: '+e)}})()`;
+  return "javascript:" + encodeURIComponent(js);
+}
+(function initBookmarkletLink() {
+  const a = document.getElementById("pfBookmarkletLink");
+  if (a) a.href = buildBookmarkletHref();
+})();
+
+async function handleBrowserCaptureParam() {
+  const params = new URLSearchParams(window.location.search);
+  const id = params.get("capture");
+  const capErr = params.get("capture_error");
+  if (!id && !capErr) return;
+  params.delete("capture");
+  params.delete("capture_error");
+  const qs = params.toString();
+  history.replaceState(null, "", window.location.pathname + (qs ? "?" + qs : "") + window.location.hash);
+  await loadBrowserCapture(id, capErr);
+}
+
+// The browser extension reuses an open BenchBear tab and delivers captures here
+// instead of opening a new page. The marker tells it this page can receive them.
+document.documentElement.dataset.bbCapture = "1";
+window.addEventListener("message", (ev) => {
+  if (ev.origin !== window.location.origin) return;
+  if (!ev.data || ev.data.type !== "benchbear-capture" || !ev.data.id) return;
+  const dlg = document.getElementById("partDialog");
+  const busy = dlg.open && !partModalState.isEdit && document.getElementById("pfName").value.trim();
+  const editing = dlg.open && partModalState.isEdit;
+  if ((busy || editing) && !confirm("Replace the part form you have open with the page sent from your browser?")) return;
+  loadBrowserCapture(String(ev.data.id), "");
+});
+
+async function loadBrowserCapture(id, capErr) {
+  openPartModal();
+  const st = document.getElementById("pfImportStatus");
+  if (capErr) {
+    st.textContent = "Browser capture failed: " + capErr;
+    st.style.color = "var(--bad)";
+    return;
+  }
+  st.textContent = "Loading page sent from your browser...";
+  st.style.color = "var(--muted)";
+  try {
+    const d = await api("/api/capture/" + encodeURIComponent(id));
+    if (d.url) document.getElementById("pfImportUrl").value = d.url;
+    applyFetchedDraft(d, st, true);
+    if (!d.blocked && d.name) {
+      st.textContent = `Captured from your browser (${d.supplier_name || "store"})${d.unit_cost > 0 ? " ($" + Number(d.unit_cost).toFixed(2) + ")" : ""}. Review fields, pick Photo/Pinout, and click Save Part.`;
+    }
+  } catch (err) {
+    st.textContent = "Browser capture failed: " + err.message;
+    st.style.color = "var(--bad)";
+  }
+}
+
 restoreUiState();
-refreshAll();
+refreshAll().then(handleBrowserCaptureParam, handleBrowserCaptureParam);
 scanPhomemoDevices(true);
 fetch("/api/updates/check").then(r => r.ok ? r.json() : null).then(d => { if (d) renderUpdateButtonState(d); }).catch(() => {});
 </script>

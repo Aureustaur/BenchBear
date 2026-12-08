@@ -2,6 +2,30 @@
 
 All notable changes to BenchBear are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.6.0] - 2026-12-08
+
+### Added
+
+- **Browser Capture & Bookmarklet (`src/web.rs`, `src/ui_page.html`, `src/scrape.rs`)**:
+  - Added `POST /api/capture` for product pages the user already has open in their browser. It accepts `multipart/form-data` or urlencoded posts from the new **Send to BenchBear** bookmarklet and JSON from the Chrome/Firefox extension, parses the submitted HTML, and parks the draft for 30 minutes. Forms redirect to `/?capture=<id>`; JSON gets `{ id, open_url }`. `GET /api/capture/:id` consumes the draft, and requests are capped at 24 MB.
+  - The Add Part dialog now offers a draggable **Send to BenchBear** bookmarklet and listens for `benchbear-capture` messages from the extension, loading the capture into the open dialog instead of opening a second BenchBear tab.
+- **Amazon Product Parsing (`src/scrape.rs`)**:
+  - Recognizes ASINs from `/dp`, `/dp/product`, `/gp/product`, `/gp/aw/d`, `/exec/obidos/ASIN`, `/o/ASIN`, `/gp/offer-listing`, and `?asin=` URLs, plus the `amzn.to`, `amzn.eu`, and `amzn.asia` short domains.
+  - Reads Amazon's buy-box price from the core price containers and embedded `twister-plus-price-data-price` / `priceAmount` data, skipping sponsored and strike-through list prices, and recovers the ASIN from the hidden `ASIN` input when the URL has none.
+  - Raised the page-size cap to 12 MB so live Amazon DOMs captured from the browser parse instead of failing.
+- **Signed Extension Release Assets (`extras/browser-extension/`, `packaging/build-browser-extension.sh`, `.github/workflows/release.yml`)**:
+  - App releases now attach the Mozilla-signed Firefox XPI and the Chrome ZIP alongside the app packages. Extension 1.2.0 is already signed on AMO, so the release reuses its signed build instead of resubmitting it.
+
+### Changed
+
+- **Anti-Bot Guidance (`src/scrape.rs`)**: The CAPTCHA/anti-bot message now points to the **Send to BenchBear** bookmarklet or browser extension before suggesting a manual page-source paste.
+
+### Fixed
+
+- **Amazon Short and Mobile URLs (`src/scrape.rs`)**: ASINs are no longer dropped for mobile, offer-listing, legacy `/exec/obidos`, and `?asin=` links.
+- **Amazon Price Selection (`src/scrape.rs`)**: Prices are taken from the buy box rather than the first offscreen price, which could be a sponsored item, coupon, or list price.
+- **Duplicate Suggestions (`src/ui_page.html`)**: Host-platform tokens such as `ESP32`, `STM32`, `Mega2560`, and `Raspberry Pi` no longer count as the part's own model when matching "same model" duplicates.
+
 ## [1.5.1] - 2026-12-07
 
 ### Changed
