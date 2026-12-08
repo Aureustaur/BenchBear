@@ -2,6 +2,12 @@
 
 All notable changes to BenchBear are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.5.1] - 2026-12-07
+
+### Changed
+
+- **Aureustaur GitHub Migration**: Updated repository URLs, updater endpoint (`Aureustaur/BenchBear`), packaging metadata, and release scripts for the `Aureustaur` GitHub account.
+
 ## [1.5.0] - 2026-12-06
 
 ### Added
@@ -173,6 +179,7 @@ First stable release.
 
 - Pre-release snapshot published while the project was being separated from Kodiak.
 
+[1.5.1]: https://github.com/Aureustaur/BenchBear/releases/tag/v1.5.1
 [1.5.0]: https://github.com/Aureustaur/BenchBear/releases/tag/v1.5.0
 [1.4.0]: https://github.com/Aureustaur/BenchBear/releases/tag/v1.4.0
 [1.3.0]: https://github.com/Aureustaur/BenchBear/releases/tag/v1.3.0

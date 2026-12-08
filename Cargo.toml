@@ -1,6 +1,6 @@
 [package]
 name = "benchbear"
-version = "1.5.0"
+version = "1.5.1"
 authors = ["Aureus K'Tharr"]
 repository = "https://github.com/Aureustaur/BenchBear"
 readme = "README.md"

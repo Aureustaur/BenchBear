@@ -1,6 +1,6 @@
 # BenchBear Status
 
-**Current release:** 1.5.0 (2026-12-06). See [CHANGELOG.md](CHANGELOG.md) and [release-notes/v1.5.0.md](release-notes/v1.5.0.md).
+**Current release:** 1.5.1 (2026-12-07). See [CHANGELOG.md](CHANGELOG.md) and [release-notes/v1.5.1.md](release-notes/v1.5.1.md).
 
 ## Components
 - **Rust engine (`src/`)**: `benchbear` CLI, Axum REST API and Inventory Hub web app, SQLite persistence, Code 128 / QR / vector PDF labels, `zbarimg` + Rust QR decoding, snapshot and Markdown export, MCP server.

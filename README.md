@@ -6,7 +6,7 @@
 
   **Local-first hardware projects wiki, parts inventory, BOMs, and thermal barcode labels in Rust. No account, no cloud lock-in, no nonsense.**
 
-  [![Version: v1.5.0](https://img.shields.io/badge/Version-v1.5.0-success.svg)](https://github.com/Aureustaur/BenchBear/releases)
+  [![Version: v1.5.1](https://img.shields.io/badge/Version-v1.5.1-success.svg)](https://github.com/Aureustaur/BenchBear/releases)
   [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
   [![Platform: Linux | Windows | macOS](https://img.shields.io/badge/Platform-Linux_%7C_Windows_%7C_macOS-orange.svg)](#install)
   [![Stack: Rust | SQLite | MkDocs](https://img.shields.io/badge/Stack-Rust_%7C_SQLite_%7C_MkDocs-red.svg)](#architecture)
@@ -120,7 +120,7 @@ BenchBear/
 ├── .github/
 │   ├── scripts/release-notes.sh   Automated structured GitHub release notes generator
 │   └── workflows/release.yml      Cross-platform CI build (Windows, macOS, Arch, Deb, RPM)
-├── release-notes/                 Per-release highlight notes (v1.0.0 - v1.5.0)
+├── release-notes/                 Per-release highlight notes (v1.0.0 - v1.5.1)
 ├── wiki.sh                        Linux/macOS service manager
 ├── benchbear.bat / benchbear.ps1  Windows launchers
 ├── wiki_server.py / wiki_config.py Cross-platform service runner & workspace config
@@ -193,16 +193,16 @@ BenchBear/
 
 ### Prebuilt Releases
 
-Download ready-to-run `v1.5.0` builds from the [**GitHub Releases**](https://github.com/Aureustaur/BenchBear/releases) page (see [release-notes/v1.5.0.md](release-notes/v1.5.0.md) for full release highlights):
+Download ready-to-run `v1.5.1` builds from the [**GitHub Releases**](https://github.com/Aureustaur/BenchBear/releases) page (see [release-notes/v1.5.1.md](release-notes/v1.5.1.md) for full release highlights):
 
 | Platform | Asset | Install / Run |
 | :--- | :--- | :--- |
-| Windows x64 | [`benchbear-v1.5.0-windows-x86_64.zip`](https://github.com/Aureustaur/BenchBear/releases/download/v1.5.0/benchbear-v1.5.0-windows-x86_64.zip) | Extract, then run `benchbear.bat` (or `benchbear.exe serve`) |
-| macOS Apple Silicon | [`benchbear-v1.5.0-macos-arm64.tar.gz`](https://github.com/Aureustaur/BenchBear/releases/download/v1.5.0/benchbear-v1.5.0-macos-arm64.tar.gz) | Extract, clear quarantine, then run `./wiki.sh start` |
-| Arch Linux | [`benchbear-1.5.0-1-x86_64.pkg.tar.zst`](https://github.com/Aureustaur/BenchBear/releases/download/v1.5.0/benchbear-1.5.0-1-x86_64.pkg.tar.zst) | `sudo pacman -U benchbear-1.5.0-1-x86_64.pkg.tar.zst` |
-| Debian / Ubuntu / Mint | [`benchbear_1.5.0_amd64.deb`](https://github.com/Aureustaur/BenchBear/releases/download/v1.5.0/benchbear_1.5.0_amd64.deb) | `sudo apt install ./benchbear_1.5.0_amd64.deb` |
-| Fedora / RHEL / openSUSE | [`benchbear-1.5.0-1.x86_64.rpm`](https://github.com/Aureustaur/BenchBear/releases/download/v1.5.0/benchbear-1.5.0-1.x86_64.rpm) | `sudo dnf install ./benchbear-1.5.0-1.x86_64.rpm` |
-| Portable Linux x86_64 | [`benchbear-v1.5.0-linux-x86_64.tar.gz`](https://github.com/Aureustaur/BenchBear/releases/download/v1.5.0/benchbear-v1.5.0-linux-x86_64.tar.gz) | Extract, then run `./wiki.sh start` |
+| Windows x64 | [`benchbear-v1.5.1-windows-x86_64.zip`](https://github.com/Aureustaur/BenchBear/releases/download/v1.5.1/benchbear-v1.5.1-windows-x86_64.zip) | Extract, then run `benchbear.bat` (or `benchbear.exe serve`) |
+| macOS Apple Silicon | [`benchbear-v1.5.1-macos-arm64.tar.gz`](https://github.com/Aureustaur/BenchBear/releases/download/v1.5.1/benchbear-v1.5.1-macos-arm64.tar.gz) | Extract, clear quarantine, then run `./wiki.sh start` |
+| Arch Linux | [`benchbear-1.5.1-1-x86_64.pkg.tar.zst`](https://github.com/Aureustaur/BenchBear/releases/download/v1.5.1/benchbear-1.5.1-1-x86_64.pkg.tar.zst) | `sudo pacman -U benchbear-1.5.1-1-x86_64.pkg.tar.zst` |
+| Debian / Ubuntu / Mint | [`benchbear_1.5.1_amd64.deb`](https://github.com/Aureustaur/BenchBear/releases/download/v1.5.1/benchbear_1.5.1_amd64.deb) | `sudo apt install ./benchbear_1.5.1_amd64.deb` |
+| Fedora / RHEL / openSUSE | [`benchbear-1.5.1-1.x86_64.rpm`](https://github.com/Aureustaur/BenchBear/releases/download/v1.5.1/benchbear-1.5.1-1.x86_64.rpm) | `sudo dnf install ./benchbear-1.5.1-1.x86_64.rpm` |
+| Portable Linux x86_64 | [`benchbear-v1.5.1-linux-x86_64.tar.gz`](https://github.com/Aureustaur/BenchBear/releases/download/v1.5.1/benchbear-v1.5.1-linux-x86_64.tar.gz) | Extract, then run `./wiki.sh start` |
 
 ### Requirements
 
@@ -221,14 +221,14 @@ Download ready-to-run `v1.5.0` builds from the [**GitHub Releases**](https://git
 
 #### Windows (x64)
 1. Ensure **Python 3.9+** is installed with **Add python.exe to PATH** checked *(skip if running standalone `benchbear.exe serve`)*.
-2. Extract `benchbear-v1.5.0-windows-x86_64.zip` into a folder such as `C:\Tools\BenchBear` (or a synced Nextcloud/OneDrive folder).
+2. Extract `benchbear-v1.5.1-windows-x86_64.zip` into a folder such as `C:\Tools\BenchBear` (or a synced Nextcloud/OneDrive folder).
 3. Double-click **`benchbear.bat`** (or run `.\benchbear.ps1 start` in PowerShell). If Windows SmartScreen warns on the unsigned binary, click **More info** -> **Run anyway**.
 4. Open **`http://benchbear.localhost:8000`** (Wiki) or **`http://benchbear.localhost:8090`** (Inventory Hub). Stop with `Ctrl+C` or `.\benchbear.bat stop`.
 
 #### macOS (Apple Silicon)
 ```bash
-tar -xzf benchbear-v1.5.0-macos-arm64.tar.gz
-cd benchbear-v1.5.0-macos-arm64
+tar -xzf benchbear-v1.5.1-macos-arm64.tar.gz
+cd benchbear-v1.5.1-macos-arm64
 xattr -dr com.apple.quarantine .   # one-time step for unsigned binaries
 brew install zbar                  # optional: 1D Code 128 photo fallback decoding
 ./wiki.sh start
@@ -237,7 +237,7 @@ Open **`http://benchbear.localhost:8000`**.
 
 #### Arch Linux
 ```bash
-sudo pacman -U benchbear-1.5.0-1-x86_64.pkg.tar.zst
+sudo pacman -U benchbear-1.5.1-1-x86_64.pkg.tar.zst
 sudo pacman -S zbar                # optional: 1D barcode photo decoding
 sudo usermod -aG lp $USER          # optional: direct USB Phomemo printing without root
 benchbear-wiki start
@@ -246,7 +246,7 @@ Installs `/usr/bin/benchbear`, `/usr/bin/benchbear-wiki` (writable user workspac
 
 #### Debian / Ubuntu / Linux Mint / Pop!_OS
 ```bash
-sudo apt install ./benchbear_1.5.0_amd64.deb
+sudo apt install ./benchbear_1.5.1_amd64.deb
 sudo apt install zbar-tools python3-venv   # optional zbar + venv helper
 sudo usermod -aG lp $USER                  # optional USB thermal printer access (re-login required)
 benchbear-wiki start
@@ -254,8 +254,8 @@ benchbear-wiki start
 
 #### Fedora / RHEL / openSUSE
 ```bash
-sudo dnf install ./benchbear-1.5.0-1.x86_64.rpm       # Fedora / RHEL
-# sudo zypper install ./benchbear-1.5.0-1.x86_64.rpm  # openSUSE
+sudo dnf install ./benchbear-1.5.1-1.x86_64.rpm       # Fedora / RHEL
+# sudo zypper install ./benchbear-1.5.1-1.x86_64.rpm  # openSUSE
 sudo dnf install zbar                                 # optional
 sudo usermod -aG lp $USER                             # optional USB printer access
 benchbear-wiki start
@@ -264,8 +264,8 @@ benchbear-wiki start
 #### Portable Linux (x86_64)
 Ideal for running directly inside a synced Nextcloud/Syncthing folder without system-wide install:
 ```bash
-tar -xzf benchbear-v1.5.0-linux-x86_64.tar.gz
-cd benchbear-v1.5.0-linux-x86_64
+tar -xzf benchbear-v1.5.1-linux-x86_64.tar.gz
+cd benchbear-v1.5.1-linux-x86_64
 ./wiki.sh start
 ```
 
@@ -279,7 +279,7 @@ shasum -a 256 -c SHA256SUMS.txt 2>/dev/null | grep OK
 ```
 ```powershell
 # Windows PowerShell
-Get-FileHash .\benchbear-v1.5.0-windows-x86_64.zip -Algorithm SHA256
+Get-FileHash .\benchbear-v1.5.1-windows-x86_64.zip -Algorithm SHA256
 ```
 
 </details>
