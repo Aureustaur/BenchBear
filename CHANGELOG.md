@@ -2,6 +2,25 @@
 
 All notable changes to BenchBear are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.7.0] - 2026-12-08
+
+### Added
+
+- **Browser Capture Integration Tests (`src/web.rs`, `Cargo.toml`, `Cargo.lock`)**:
+  - Added route-level tests for JSON and multipart `POST /api/capture`, one-shot `GET /api/capture/:id` consumption, and unknown or expired capture IDs.
+  - Extracted the Axum route table into `app_router` so tests run against the real router, and added `tower` as a dev-dependency to dispatch test requests.
+
+### Changed
+
+- **Browser Capture Queue Limits (`src/web.rs`)**:
+  - Limited pending captures to 8 drafts, 512 KiB per parsed draft, and 2 MiB total. The oldest draft is evicted first when either limit is reached.
+  - Shortened capture lifetime from 30 minutes to 5 minutes and added a 30-second sweeper for expired drafts.
+  - Oversized drafts now return HTTP 413 for JSON clients or redirect forms with a `capture_error` message.
+
+### Fixed
+
+- **Unbounded Capture Memory (`src/web.rs`)**: Repeated browser captures can no longer grow the pending queue without limit or hold stale drafts for 30 minutes.
+
 ## [1.6.0] - 2026-12-08
 
 ### Added
