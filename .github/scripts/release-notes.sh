@@ -216,6 +216,12 @@ readme_url="${repo_url}/blob/${tag}/README.md"
 install_url="${readme_url}#install"
 license_url="${repo_url}/blob/${tag}/LICENSE"
 issues_url="${repo_url}/issues"
+firefox_xpi="$(find "$artifacts" -maxdepth 1 -type f -name 'send-to-benchbear-firefox-*-signed.xpi' -print -quit)"
+chrome_zip="$(find "$artifacts" -maxdepth 1 -type f -name 'send-to-benchbear-chrome-*.zip' -print -quit)"
+firefox_name=""
+chrome_name=""
+[ -n "$firefox_xpi" ] && firefox_name="$(basename "$firefox_xpi")"
+[ -n "$chrome_zip" ] && chrome_name="$(basename "$chrome_zip")"
 
 {
   printf '<p align="center">\n'
@@ -235,6 +241,18 @@ issues_url="${repo_url}/issues"
   printf '| Fedora / RHEL / openSUSE | [`benchbear-%s-1.x86_64.rpm`](%s/releases/download/%s/benchbear-%s-1.x86_64.rpm) | `sudo dnf install ./benchbear-%s-1.x86_64.rpm` |\n' "$version" "$repo_url" "$tag" "$version" "$version"
   printf '| Portable Linux x86_64 | [`benchbear-%s-linux-x86_64.tar.gz`](%s/releases/download/%s/benchbear-%s-linux-x86_64.tar.gz) | Extract, then run `./wiki.sh start` |\n\n' "$tag" "$repo_url" "$tag" "$tag"
   printf 'The macOS and Windows builds are unsigned. On macOS first launch, clear quarantine with `xattr -dr com.apple.quarantine .` inside the extracted folder. See the [install notes](%s) for details.\n\n' "$install_url"
+
+  if [ -n "$firefox_name" ] || [ -n "$chrome_name" ]; then
+    printf '## Browser extension (optional)\n\n'
+    printf 'The **Send to BenchBear** extension sends the product page you already have open to BenchBear, including stores that block BenchBear'"'"'s own fetch. BenchBear must be running; the page opens in **Add Part** with the fields filled in.\n\n'
+    if [ -n "$firefox_name" ]; then
+      printf -- '- **Firefox 140+:** download [`%s`](%s/releases/download/%s/%s), open it in Firefox, and confirm the install. It is signed by Mozilla, so it installs in release Firefox.\n' "$firefox_name" "$repo_url" "$tag" "$firefox_name"
+    fi
+    if [ -n "$chrome_name" ]; then
+      printf -- '- **Chrome 102+:** download [`%s`](%s/releases/download/%s/%s), unzip it, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the unzipped folder.\n' "$chrome_name" "$repo_url" "$tag" "$chrome_name"
+    fi
+    printf -- '- **Use it:** click the toolbar button, right-click the page and choose **Send page to BenchBear**, or press **Alt+Shift+B**. It sends to `http://127.0.0.1:8090` by default; change that in the extension options.\n\n'
+  fi
 
   printf '## Related projects\n\n'
   printf 'ImageBear is the raster and vector image editor in the Bear Built family at [github.com/Aureustaur/ImageBear](https://github.com/Aureustaur/ImageBear).\n'
