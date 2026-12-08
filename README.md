@@ -204,6 +204,12 @@ Download ready-to-run `v1.5.1` builds from the [**GitHub Releases**](https://git
 | Fedora / RHEL / openSUSE | [`benchbear-1.5.1-1.x86_64.rpm`](https://github.com/Aureustaur/BenchBear/releases/download/v1.5.1/benchbear-1.5.1-1.x86_64.rpm) | `sudo dnf install ./benchbear-1.5.1-1.x86_64.rpm` |
 | Portable Linux x86_64 | [`benchbear-v1.5.1-linux-x86_64.tar.gz`](https://github.com/Aureustaur/BenchBear/releases/download/v1.5.1/benchbear-v1.5.1-linux-x86_64.tar.gz) | Extract, then run `./wiki.sh start` |
 
+### Browser Extension (optional)
+
+[**Send to BenchBear**](extras/browser-extension/README.md) adds a toolbar button, a right-click item, and the **Alt+Shift+B** shortcut that sends the product page you are already viewing into **Add Part**. It reuses an open BenchBear tab instead of opening a new one, so filters and scroll position stay put, and it asks before replacing an unsaved part form.
+
+Both browsers are supported. When the AMO signing secrets are configured, each release attaches a Mozilla-signed Firefox build (`.xpi`) plus a Chrome Web Store package (`.zip`); Chrome can also load the unpacked build for development. See [extras/browser-extension/README.md](extras/browser-extension/README.md) for install, build, and signing steps.
+
 ### Requirements
 
 | Requirement | Needed for | Notes |

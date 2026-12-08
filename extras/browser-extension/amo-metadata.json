@@ -1,0 +1,9 @@
+{
+  "summary": {
+    "en-US": "Send the product page you are viewing straight to your local BenchBear inventory's Add Part form."
+  },
+  "categories": ["shopping"],
+  "version": {
+    "license": "GPL-3.0"
+  }
+}

@@ -176,9 +176,36 @@ jobs:
           name: release-archlinux
           path: arch_stage/out/*.pkg.tar.zst
 
+  browser-extension:
+    name: Browser extension (Chrome + Firefox)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Build and sign extension packages
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          if [ -n "$AMO_JWT_ISSUER" ] && [ -n "$AMO_JWT_SECRET" ]; then
+            bash packaging/build-browser-extension.sh --sign
+          else
+            echo "::notice::AMO_JWT_ISSUER / AMO_JWT_SECRET are not configured; the Firefox extension will not be signed or attached."
+            bash packaging/build-browser-extension.sh
+          fi
+
+      - name: Upload extension packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-browser-extension
+          path: |
+            dist/extension/*.xpi
+            dist/extension/send-to-benchbear-chrome-*.zip
+
   publish:
     name: Publish GitHub Release
-    needs: [build, build-arch]
+    needs: [build, build-arch, browser-extension]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -200,20 +227,21 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
+          shopt -s nullglob
           (
             cd artifacts
             rm -f *-debug-*.pkg.tar.zst
             ls -la
-            sha256sum *.tar.gz *.zip *.deb *.rpm *.pkg.tar.zst > SHA256SUMS.txt
+            sha256sum *.tar.gz *.zip *.deb *.rpm *.pkg.tar.zst *.xpi > SHA256SUMS.txt
           )
           TAG="${{ github.event.inputs.tag }}"
           if [ -z "$TAG" ]; then TAG="${GITHUB_REF_NAME}"; fi
           bash .github/scripts/release-notes.sh "$TAG" artifacts release-notes.md
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" --clobber artifacts/*.tar.gz artifacts/*.zip artifacts/*.deb artifacts/*.rpm artifacts/*.pkg.tar.zst artifacts/SHA256SUMS.txt
+            gh release upload "$TAG" --clobber artifacts/*.tar.gz artifacts/*.zip artifacts/*.deb artifacts/*.rpm artifacts/*.pkg.tar.zst artifacts/*.xpi artifacts/SHA256SUMS.txt
             gh release edit "$TAG" --title "BenchBear $TAG" --notes-file release-notes.md
           else
-            gh release create "$TAG" artifacts/*.tar.gz artifacts/*.zip artifacts/*.deb artifacts/*.rpm artifacts/*.pkg.tar.zst artifacts/SHA256SUMS.txt \
+            gh release create "$TAG" artifacts/*.tar.gz artifacts/*.zip artifacts/*.deb artifacts/*.rpm artifacts/*.pkg.tar.zst artifacts/*.xpi artifacts/SHA256SUMS.txt \
               --title "BenchBear $TAG" \
               --notes-file release-notes.md
           fi
