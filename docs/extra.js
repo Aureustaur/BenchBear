@@ -254,18 +254,20 @@
   }
 
   function rewriteFileUrls(rootEl = document) {
-    const host = window.location.hostname || "benchbear.localhost";
+    // The file API listens on IPv4 loopback only. Do not use the page hostname:
+    // benchbear.localhost can resolve to IPv6 first and fail in WebKitGTK.
+    const fileOrigin = "http://127.0.0.1:8765";
     rootEl.querySelectorAll('a[href*=":8765/"], img[src*=":8765/"]').forEach((el) => {
       if (el.hasAttribute("href")) {
         el.setAttribute(
           "href",
-          el.getAttribute("href").replace(/:\/\/(?:wiki\.local|bench\.bear|benchbear\.localhost):8765\//g, `://${host}:8765/`)
+          el.getAttribute("href").replace(/^https?:\/\/[^/]+:8765\//i, `${fileOrigin}/`)
         );
       }
       if (el.hasAttribute("src")) {
         el.setAttribute(
           "src",
-          el.getAttribute("src").replace(/:\/\/(?:wiki\.local|bench\.bear|benchbear\.localhost):8765\//g, `://${host}:8765/`)
+          el.getAttribute("src").replace(/^https?:\/\/[^/]+:8765\//i, `${fileOrigin}/`)
         );
       }
     });
@@ -300,8 +302,7 @@
     if (slug.toLowerCase().endsWith(".html")) slug = slug.slice(0, -5);
     if (!slug) return;
 
-    const host = window.location.hostname || "127.0.0.1";
-    const pdfHref = `http://${host}:8765/export-pdf?slug=${encodeURIComponent(slug)}`;
+    const pdfHref = `http://127.0.0.1:8765/export-pdf?slug=${encodeURIComponent(slug)}`;
 
     const bar = document.createElement("div");
     bar.id = "bb-project-export-bar";
@@ -372,7 +373,7 @@
     const tuneStatusMsg = document.getElementById("tune-status-msg");
 
     let currentModalItem = null;
-    const apiBase = `http://${window.location.hostname || "127.0.0.1"}:8765`;
+    const apiBase = "http://127.0.0.1:8765";
 
     let catalog = await loadCatalog();
 
@@ -469,6 +470,8 @@
       resetFiltersBtn.hidden = !isFiltered;
 
       const updateDOM = () => {
+        resultsMetaEl.classList.remove("has-sync-warning");
+        resultsMetaEl.removeAttribute("title");
         resultsMetaEl.textContent = isFiltered
           ? `Showing ${filtered.length} of ${catalog.length} projects`
           : `Showing all ${catalog.length} indexed projects`;
@@ -698,6 +701,18 @@
       }
     });
 
+    function describeSyncWarnings(warnings) {
+      const messages = [];
+      if (warnings.some((warning) => String(warning).startsWith("inspect_projects.py:"))) {
+        messages.push("project scan failed; existing project data was used");
+      }
+      if (warnings.some((warning) => String(warning).startsWith("rebuild_accurate_docs.py:"))) {
+        messages.push("project page rebuild failed; existing pages were used");
+      }
+      if (!messages.length) messages.push("some project files could not be updated");
+      return `Warning: ${messages.join("; ")}.`;
+    }
+
     async function triggerSync() {
       if (!syncBtn || syncBtn.disabled) return;
       const labelEl = syncBtn.querySelector(".sync-label");
@@ -705,13 +720,13 @@
       syncBtn.classList.add("is-syncing");
       syncBtn.setAttribute("aria-busy", "true");
       if (labelEl) labelEl.textContent = "Syncing...";
+      resultsMetaEl.classList.remove("has-sync-warning");
+      resultsMetaEl.removeAttribute("title");
       resultsMetaEl.textContent = "Scanning projects directory and rebuilding catalog...";
 
       let addedCount = 0;
-      const endpoints = [
-        `http://${window.location.hostname || "127.0.0.1"}:8765/sync`,
-        "http://127.0.0.1:8765/sync",
-      ];
+      let syncWarnings = [];
+      const endpoints = ["http://127.0.0.1:8765/sync"];
 
       for (const endpoint of endpoints) {
         try {
@@ -719,6 +734,7 @@
           if (res.ok) {
             const data = await res.json();
             addedCount = data.added_count || 0;
+            syncWarnings = Array.isArray(data.warnings) ? data.warnings : [];
             break;
           }
         } catch (_err) {
@@ -731,11 +747,18 @@
         catalog = await loadCatalog(true);
         rebuildCategoryCounts();
         renderCategoryPills();
-        renderGrid(true);
-        resultsMetaEl.textContent =
+        renderGrid(false);
+        const summary =
           addedCount > 0
             ? `Synced ${catalog.length} projects (+${addedCount} new)`
             : `Synced — all ${catalog.length} projects up to date`;
+        resultsMetaEl.textContent = syncWarnings.length
+          ? `${summary} — ${describeSyncWarnings(syncWarnings)}`
+          : summary;
+        if (syncWarnings.length) {
+          resultsMetaEl.classList.add("has-sync-warning");
+          resultsMetaEl.title = syncWarnings.join("\n");
+        }
       } finally {
         syncBtn.disabled = false;
         syncBtn.classList.remove("is-syncing");
@@ -961,7 +984,7 @@
 (function () {
   "use strict";
 
-  const invApi = `http://${window.location.hostname || "127.0.0.1"}:8090`;
+  const invApi = "http://127.0.0.1:8090";
   let uiInitialized = false;
   let cachedLocations = [];
   let cachedSuppliers = [];
@@ -2315,9 +2338,8 @@
     if (!root || root.dataset.initialized === "true") return;
     root.dataset.initialized = "true";
 
-    const host = window.location.hostname || "127.0.0.1";
-    const invBase = `http://${host}:8090`;
-    const syncBase = `http://${host}:8765`;
+    const invBase = "http://127.0.0.1:8090";
+    const syncBase = "http://127.0.0.1:8765";
 
     const darkBtn = document.getElementById("bb-theme-dark");
     const lightBtn = document.getElementById("bb-theme-light");
@@ -2922,4 +2944,148 @@
   } else {
     document.addEventListener("DOMContentLoaded", initBenchBearSettings);
   }
+})();
+
+/* ==========================================================================
+   BenchBear in-page file viewer (images, PDFs and text documents)
+   ========================================================================== */
+(function () {
+  "use strict";
+
+  const FILE_ORIGIN = "http://127.0.0.1:8765";
+  const IMAGE_RE = /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i;
+  const PDF_RE = /\.pdf$/i;
+  const TEXT_RE = /\.(md|markdown|txt|log|json|csv|tsv|ya?ml|toml|ini|cfg|conf|py|js|ts|rs|c|h|cpp|hpp|ino|sh|css|html?|xml)$/i;
+  let viewer = null;
+
+  function normalizeFileUrl(raw) {
+    const href = String(raw || "");
+    return href.replace(/^https?:\/\/[^/]+:8765\//i, `${FILE_ORIGIN}/`);
+  }
+
+  function isFileUrl(raw) {
+    try {
+      const url = new URL(normalizeFileUrl(raw));
+      return url.origin === FILE_ORIGIN && url.pathname.startsWith("/files/");
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function fileName(raw) {
+    try {
+      const parts = new URL(normalizeFileUrl(raw)).pathname.split("/");
+      return decodeURIComponent(parts[parts.length - 1] || "File");
+    } catch (_) {
+      return "File";
+    }
+  }
+
+  function ensureViewer() {
+    if (viewer) return viewer;
+
+    const dialog = document.createElement("dialog");
+    dialog.id = "bb-file-viewer";
+    dialog.className = "bb-modal bb-file-viewer";
+    dialog.innerHTML = `
+      <div class="bb-file-viewer__head">
+        <h3 id="bb-file-viewer-title">File Preview</h3>
+        <button type="button" class="bb-file-viewer__close" aria-label="Close file viewer">×</button>
+      </div>
+      <div class="bb-file-viewer__body" id="bb-file-viewer-body"></div>
+      <div class="bb-file-viewer__foot">
+        <a id="bb-file-viewer-open" target="_blank" rel="noopener">Open in new tab ↗</a>
+        <a id="bb-file-viewer-download" download>Download</a>
+      </div>
+    `;
+    document.body.appendChild(dialog);
+
+    const title = dialog.querySelector("#bb-file-viewer-title");
+    const body = dialog.querySelector("#bb-file-viewer-body");
+    const openLink = dialog.querySelector("#bb-file-viewer-open");
+    const downloadLink = dialog.querySelector("#bb-file-viewer-download");
+    const closeBtn = dialog.querySelector(".bb-file-viewer__close");
+
+    closeBtn.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+      body.replaceChildren();
+    });
+
+    viewer = { dialog, title, body, openLink, downloadLink };
+    return viewer;
+  }
+
+  function showMessage(body, text) {
+    const p = document.createElement("p");
+    p.className = "bb-file-viewer__message";
+    p.textContent = text;
+    body.appendChild(p);
+  }
+
+  async function openFileViewer(url, label) {
+    const view = ensureViewer();
+    const fileUrl = normalizeFileUrl(url);
+    const name = label || fileName(fileUrl);
+
+    view.title.textContent = name;
+    view.body.replaceChildren();
+    view.openLink.href = fileUrl;
+    view.downloadLink.href = fileUrl;
+    view.downloadLink.setAttribute("download", fileName(fileUrl));
+
+    if (IMAGE_RE.test(fileUrl)) {
+      const img = document.createElement("img");
+      img.src = fileUrl;
+      img.alt = name;
+      img.loading = "eager";
+      img.className = "bb-file-viewer__image";
+      view.body.appendChild(img);
+    } else if (PDF_RE.test(fileUrl)) {
+      const frame = document.createElement("iframe");
+      frame.src = fileUrl.includes("#") ? fileUrl : `${fileUrl}#view=FitH`;
+      frame.title = name;
+      frame.className = "bb-file-viewer__pdf";
+      view.body.appendChild(frame);
+      const hint = document.createElement("p");
+      hint.className = "bb-file-viewer__hint";
+      hint.textContent = "If the PDF does not appear, use Open in new tab.";
+      view.body.appendChild(hint);
+    } else if (TEXT_RE.test(fileUrl)) {
+      const pre = document.createElement("pre");
+      pre.className = "bb-file-viewer__text";
+      pre.textContent = "Loading…";
+      view.body.appendChild(pre);
+      try {
+        const response = await fetch(fileUrl, { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        pre.textContent = await response.text();
+      } catch (_) {
+        pre.textContent = "This document could not be loaded. Use Open in new tab or Download.";
+      }
+    } else {
+      showMessage(
+        view.body,
+        "This file type cannot be shown in the page. Use Open in new tab or Download to view it."
+      );
+    }
+
+    if (!view.dialog.open) {
+      view.dialog.showModal();
+    }
+  }
+
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest?.("a.media-thumb-card, a.project-file-link");
+    if (!link) return;
+    const fileUrl = normalizeFileUrl(link.getAttribute("href") || link.href || "");
+    if (!isFileUrl(fileUrl)) return;
+
+    event.preventDefault();
+    const caption = link.querySelector(".media-thumb-caption")?.textContent?.trim();
+    const label = link.getAttribute("title") || caption || fileName(fileUrl);
+    openFileViewer(fileUrl, label);
+  });
 })();

@@ -810,9 +810,20 @@ body {
   display: flex;
   align-items: safe center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
   margin-block-end: 1rem;
   font-size: 0.82rem;
   color: var(--md-default-fg-color--light);
+}
+
+.results-meta.has-sync-warning {
+  color: #fbbf24;
+  font-weight: 600;
+}
+
+html[data-bb-theme="light"] .results-meta.has-sync-warning {
+  color: #b45309 !important;
 }
 
 .reset-filters-btn {
@@ -2625,4 +2636,129 @@ html[data-bb-theme="light"] .bb-source-badge {
   .md-typeset a {
     color: #15803d !important;
   }
+}
+
+/* ==========================================================================
+   BenchBear in-page file viewer
+   ========================================================================== */
+dialog.bb-file-viewer {
+  padding: 0;
+  max-width: 1180px;
+  width: min(96vw, 1180px);
+  overflow: hidden;
+  background: var(--wiki-surface-elevated);
+}
+
+.bb-file-viewer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--wiki-border);
+  background: var(--wiki-surface);
+}
+
+.bb-file-viewer__head h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--md-default-fg-color);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bb-file-viewer__close {
+  flex: 0 0 auto;
+  border: 1px solid var(--wiki-border);
+  background: var(--wiki-surface-elevated);
+  color: var(--md-default-fg-color);
+  border-radius: 6px;
+  width: 2rem;
+  height: 2rem;
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bb-file-viewer__close:hover {
+  border-color: var(--wiki-accent);
+  color: var(--wiki-accent);
+}
+
+.bb-file-viewer__body {
+  padding: 1rem;
+  max-height: calc(100vh - 190px);
+  overflow: auto;
+  background: var(--md-default-bg-color);
+}
+
+.bb-file-viewer__image {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 220px);
+  margin: 0 auto;
+  object-fit: contain;
+  border-radius: 6px;
+  background: var(--wiki-surface-elevated);
+}
+
+.bb-file-viewer__pdf {
+  display: block;
+  width: 100%;
+  height: calc(100vh - 230px);
+  min-height: 420px;
+  border: 1px solid var(--wiki-border);
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.bb-file-viewer__text {
+  margin: 0;
+  padding: 0.85rem;
+  max-height: calc(100vh - 230px);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--wiki-surface);
+  border: 1px solid var(--wiki-border);
+  border-radius: 6px;
+  color: var(--md-default-fg-color);
+  font-family: var(--md-code-font);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.bb-file-viewer__message {
+  margin: 0;
+  padding: 2rem 1rem;
+  text-align: center;
+  color: var(--md-default-fg-color--light);
+}
+
+.bb-file-viewer__hint {
+  margin: 0.55rem 0 0;
+  text-align: center;
+  font-size: 0.76rem;
+  color: var(--md-default-fg-color--light);
+}
+
+.bb-file-viewer__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.9rem;
+  padding: 0.7rem 1rem;
+  border-top: 1px solid var(--wiki-border);
+  background: var(--wiki-surface);
+  font-size: 0.8rem;
+}
+
+.bb-file-viewer__foot a {
+  color: var(--wiki-accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.bb-file-viewer__foot a:hover {
+  text-decoration: underline;
 }

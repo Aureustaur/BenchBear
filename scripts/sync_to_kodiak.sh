@@ -30,6 +30,7 @@ FILES=(
     "inspect_projects.py"
     "rebuild_accurate_docs.py"
     "wiki.sh"
+    "wiki_config.py"
     "app/wiki_app.py"
     "mcp/server.py"
     "mcp/README.md"
@@ -69,6 +70,21 @@ for f in "${FILES[@]}"; do
         echo "  copied $f"
     fi
 done
+
+# Keep Kodiak's data and workspace locations, not the standalone defaults.
+if [[ -f "$TARGET/wiki_config.py" ]]; then
+    python3 - "$TARGET/wiki_config.py" <<'PY'
+import sys
+p = sys.argv[1]
+txt = open(p, "r", encoding="utf-8").read()
+txt = txt.replace('base / "benchbear" / "workspace"', 'base / "kodiak" / "benchbear-workspace"')
+txt = txt.replace('~/.local/share/benchbear/workspace', '~/.local/share/kodiak/benchbear-workspace')
+txt = txt.replace('base / "benchbear" / "data"', 'base / "kodiak" / "benchbear-data"')
+txt = txt.replace('~/.local/share/benchbear/data', '~/.local/share/kodiak/benchbear-data')
+open(p, "w", encoding="utf-8").write(txt)
+PY
+    echo "  adjusted wiki_config.py for Kodiak paths"
+fi
 
 for d in "${DIRS[@]}"; do
     rm -rf "$TARGET/$d"

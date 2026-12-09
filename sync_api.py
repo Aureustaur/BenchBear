@@ -786,6 +786,32 @@ class SyncAPIHandler(http.server.BaseHTTPRequestHandler):
                 return target_real, 200
         return None, 404
 
+    def _pdf_image_resolver(self, meta: Dict[str, Any]):
+        """Returns a resolver that maps document image URLs to safe local project files."""
+        cfg = load_wiki_config()
+        projects_dirs = _get_configured_dirs(cfg)
+        project_name = (meta.get("name") or "").strip()
+        project_dir = resolve_project_path(project_name, projects_dirs) if project_name else None
+
+        def resolve(src: str):
+            raw = (src or "").strip()
+            if not raw or raw.lower().startswith("data:"):
+                return None
+            parsed = urllib.parse.urlparse(raw)
+            path = urllib.parse.unquote(parsed.path or "")
+            if path.startswith("/files/"):
+                target, _forbidden = self._resolve_safe_project_file(path[len("/files/") :], projects_dirs)
+                return target
+            if parsed.scheme or parsed.netloc or not project_dir or not path:
+                return None
+            base = os.path.realpath(project_dir)
+            target = os.path.realpath(os.path.join(base, path.lstrip("/")))
+            if target.startswith(base + os.sep) and os.path.isfile(target):
+                return target
+            return None
+
+        return resolve
+
     def _handle_export_pdf(self, parsed):
         qs = urllib.parse.parse_qs(parsed.query)
         raw_slug = (qs.get("slug") or qs.get("name") or [""])[0]
@@ -821,6 +847,7 @@ class SyncAPIHandler(http.server.BaseHTTPRequestHandler):
             category=meta.get("category") or "",
             updated_date=meta.get("modified_date") or "",
             source_label=meta.get("source_label") or "",
+            image_resolver=self._pdf_image_resolver(meta),
         )
         safe_fn = re.sub(r"[^A-Za-z0-9._-]+", "_", stem).strip("_") or "project"
         disp = "inline" if inline else "attachment"

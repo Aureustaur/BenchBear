@@ -2,6 +2,35 @@
 
 All notable changes to BenchBear are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.8.0] - 2026-12-08
+
+### Added
+
+- **Project Media Pages (`inspect_projects.py`, `rebuild_accurate_docs.py`, `sync_api.py`, `wiki.sh`)**:
+  - Automatic Sync now scans project folders, rebuilds pages from the inventory, and refreshes the catalog in one flow. Project pages show manuals, CAD files, notes, videos, photo galleries, and file actions instead of bare file listings.
+- **In-Page File Viewer (`docs/extra.js`, `docs/extra.css`)**:
+  - Project photos, PDFs, and text files open in an in-page viewer, with a full-size photo view and a direct download fallback.
+- **Project PDF Images (`wiki_pdf.py`, `sync_api.py`)**:
+  - Project PDF exports now embed local project images through a safe image resolver. Source and exported documents can use project-relative or `/files/` image paths.
+- **Visible Sync Warnings (`sync_api.py`, `docs/extra.js`, `docs/extra.css`)**:
+  - Sync warnings appear in the Explorer status line when a project scan or page rebuild fails. The catalog still refreshes, and the warning clears after a clean Sync.
+
+### Changed
+
+- **Automatic Sync Recovery (`wiki.sh`, `sync_api.py`)**:
+  - The sync flow keeps the three-step order: scan projects, rebuild pages, then refresh the catalog. Scan and page rebuild failures no longer stop the service or the catalog refresh.
+- **Kodiak Sync (`scripts/sync_to_kodiak.sh`)**:
+  - Kodiak now receives `wiki_config.py` with its workspace and data paths preserved during a sync.
+
+### Fixed
+
+- **Empty Project Pages (`rebuild_accurate_docs.py`, `sync_api.py`)**:
+  - Project pages that previously showed only a file list now include their available media and document links.
+- **Sync Status Overwrite (`docs/extra.js`)**:
+  - The refreshed grid no longer replaces the Sync result or warning text with the default project count.
+- **PDF Export Images (`wiki_pdf.py`, `sync_api.py`)**:
+  - PDF exports now resolve project images instead of leaving image placeholders.
+
 ## [1.7.0] - 2026-12-08
 
 ### Added
