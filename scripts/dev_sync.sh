@@ -11,6 +11,11 @@
 #   ./scripts/dev_sync.sh --install   Install systemd user drop-in + path watcher
 #   ./scripts/dev_sync.sh --uninstall Revert systemd service back to packaged install
 #   ./scripts/dev_sync.sh --status    Show dev-sync and service status
+#
+# The debug build goes to BENCHBEAR_DEV_TARGET_DIR (default
+# ~/.cache/benchbear-dev-target) so this repo's target/ never fills with debug
+# artifacts. target/debug/benchbear is a link to that build, because the service
+# drop-in runs it from there.
 # ==============================================================================
 set -euo pipefail
 
@@ -43,11 +48,13 @@ copy_if_changed() {
 compute_rust_hash() {
     (
         cd "$SRC_ROOT"
+        # NUL-separated so names with spaces ("conflicted copy" files) hash correctly; a failure
+        # from sha256sum must not abort the sync, so xargs gets -r and the step tolerates no input.
         {
-            [[ -f Cargo.toml ]] && echo "Cargo.toml"
-            [[ -f Cargo.lock ]] && echo "Cargo.lock"
-            find src -type f -name '*.rs' | sort
-        } | xargs sha256sum 2>/dev/null | sha256sum | awk '{print $1}'
+            [[ -f Cargo.toml ]] && printf '%s\0' Cargo.toml || true
+            [[ -f Cargo.lock ]] && printf '%s\0' Cargo.lock || true
+            find src -type f -name '*.rs' -print0
+        } | sort -z | xargs -0 -r sha256sum 2>/dev/null | sha256sum | awk '{print $1}'
     )
 }
 
@@ -55,11 +62,11 @@ compute_py_hash() {
     (
         cd "$SRC_ROOT"
         {
-            [[ -f wiki.sh ]] && echo "wiki.sh"
+            [[ -f wiki.sh ]] && printf '%s\0' wiki.sh || true
             for f in *.py; do
-                [[ -f "$f" ]] && echo "$f"
+                [[ -f "$f" ]] && printf '%s\0' "$f" || true
             done
-        } | sort | xargs sha256sum 2>/dev/null | sha256sum | awk '{print $1}'
+        } | sort -z | xargs -0 -r sha256sum 2>/dev/null | sha256sum | awk '{print $1}'
     )
 }
 
@@ -106,8 +113,13 @@ sync_files() {
 
     local need_restart=0
     if [[ "$force" -eq 1 ]] || [[ ! -x "$SRC_ROOT/target/debug/benchbear" ]] || [[ "$new_rust_hash" != "$old_rust_hash" ]]; then
-        echo ":: [dev-sync] building debug binary..."
-        (cd "$SRC_ROOT" && cargo build)
+        # Build outside the repo so target/ does not refill with debug artifacts, then
+        # link the binary into place: the service drop-in runs target/debug/benchbear.
+        local dev_target="${BENCHBEAR_DEV_TARGET_DIR:-$HOME/.cache/benchbear-dev-target}"
+        echo ":: [dev-sync] building debug binary (CARGO_TARGET_DIR=$dev_target)..."
+        (cd "$SRC_ROOT" && CARGO_TARGET_DIR="$dev_target" cargo build)
+        mkdir -p "$SRC_ROOT/target/debug"
+        ln -sfn "$dev_target/debug/benchbear" "$SRC_ROOT/target/debug/benchbear"
         printf '%s\n' "$new_rust_hash" > "$RUST_HASH_FILE"
         need_restart=1
     fi
