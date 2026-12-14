@@ -31,6 +31,11 @@ default_currency = "USD"
 # Supported presets: "2x1", "2.25x1.25", "ql62x29", "ql62x42"
 default_label_preset = "2x1"
 
+# Optional: SliceBear config folder for the 3D Printing tab.
+# It holds filament.toml and the printer profiles (*.toml with a [machine] table).
+# Defaults to ~/.config/slicebear, then the usual SliceBear data folders.
+# slicebear_dir = "~/.config/slicebear"
+
 # Externalized project overrides JSON (persists manual title, category, and overview edits across rebuilds)
 overrides_file = "~/.config/benchbear/project_overrides.json"
 
