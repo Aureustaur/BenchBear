@@ -2064,6 +2064,7 @@ mod tests {
                 port_inventory: 8090,
                 default_currency: "USD".into(),
                 default_label_preset: "2x1".into(),
+                slicebear_config_dir: None,
             },
             update_cache: Arc::new(tokio::sync::Mutex::new(None)),
             captures: Arc::new(tokio::sync::Mutex::new(CaptureMap::new())),
