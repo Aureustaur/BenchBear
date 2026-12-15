@@ -1,11 +1,11 @@
 # 3D Printing: BenchBear and SliceBear Integration
 
-This document describes the 3D Printing tab in BenchBear. It gives an agent the
-information needed to complete the SliceBear side of the integration.
+This document describes the **3D Printing** tab in BenchBear (`v1.9.0+`) and the
+two-way integration contract implemented across BenchBear and SliceBear (`v1.22.0+`).
 
 BenchBear is local-first. The bridge is manual. BenchBear never reads or writes
 SliceBear files on a timer. The user chooses **Sync from SliceBear** or **Push to
-SliceBear**.
+SliceBear** (or **Send to BenchBear** / **Get from BenchBear** inside SliceBear).
 
 ## 1. Current state
 
@@ -13,42 +13,52 @@ SliceBear**.
 
 - A **3D Printing** tab in the Inventory Hub.
 - Filament spools: add, edit, use, refill, delete, low-filament count and weight bar.
+- Per-spool and per-printer filament calibration (`filament_spools.calibration_json`
+  SQLite column with automatic migration): stores optional spool-wide
+  `default_settings` plus per-printer `machine_settings` (`[spools.machines.<machine_id>]`),
+  displays per-printer tuning badges in the Spools table, and provides a
+  collapsible **Per-printer filament tuning (optional)** scope editor in the spool form.
 - Printers: add, edit, delete. Build volume supports box beds and round delta beds.
 - Print jobs: add, mark printing, mark done, delete. A job can link one existing
   BenchBear part by SKU. The row shows the part name and its projects.
 - A finished job deducts its filament from the linked spool one time. The job
   stores a `deducted` flag.
-- **Sync from SliceBear** imports `filament.toml` spools and printer profiles. It
-  keeps a local record when only BenchBear changed it. When both apps changed the
-  same record, it asks which value to keep. It keeps BenchBear-only fields such as
-  spool brand, price and location, and printer notes.
-- **Push to SliceBear** merges BenchBear spools into `filament.toml`. It removes a
-  spool that you deleted in BenchBear and kept deleted. It keeps spools that exist
-  only in SliceBear. It keeps unknown TOML keys at the top level and inside each
-  spool.
+- **Sync from SliceBear** imports `filament.toml` spools (including spool-wide
+  defaults and `[spools.machines.<machine_id>]` calibration overrides) and printer
+  profiles. It keeps a local record when only BenchBear changed it. When both apps
+  changed the same record (including calibration edits), it asks which value to
+  keep. It keeps BenchBear-only fields such as spool brand, price and location,
+  and printer notes.
+- **Push to SliceBear** merges BenchBear spools and per-printer calibration into
+  `filament.toml`. It removes a spool that you deleted in BenchBear and kept
+  deleted. It keeps spools that exist only in SliceBear. It keeps unknown TOML
+  keys at the top level, inside each spool, and inside each `[spools.machines.<machine_id>]`
+  table.
 - Spool and printer edit forms save in place. Hidden fields are kept: spool brand,
-  link, notes, price, location and SliceBear ID; printer profile path, SliceBear ID,
-  filament diameter and notes.
+  link, notes, price, location, SliceBear ID and calibration overrides; printer
+  profile path, SliceBear ID, filament diameter and notes.
 - Use and Refill write to the BenchBear audit log at `data/audit.jsonl`. The tool
   names are `use_filament` and `refill_filament`.
 - SQLite tables: `filament_spools`, `print_machines`, `print_jobs`.
 - REST API under `/api/printing`.
 - Focused tests cover spool limits, one-time deduction, SliceBear round trip,
-  merge safety, unknown TOML keys, conflict choices and delta profile reading.
+  per-machine calibration sync and push, merge safety, unknown TOML keys, conflict
+  choices and delta profile reading.
 
-### Ready for the SliceBear agent
+### SliceBear integration (`v1.22.0+`)
 
-The file formats and the REST API are usable now. The SliceBear side can use one
-of two bridges:
+SliceBear (`v1.22.0+`) implements the matching side using the **File bridge** plus
+optional HTTP triggers from the **Spools** tab (**Send to BenchBear** / **Get from
+BenchBear**):
 
-1. **File bridge (recommended).** SliceBear keeps `filament.toml` as its own file.
-   The user runs Sync or Push in BenchBear. This works when one app is closed and
-   needs no network service.
-2. **HTTP bridge (optional).** SliceBear calls the BenchBear API on
-   `http://127.0.0.1:8090`. This is live, but BenchBear must be running.
-
-The SliceBear application code is not in this repository. The SliceBear side is
-not done here. Only the BenchBear side is done.
+1. **File bridge (default / offline-safe).** SliceBear owns `filament.toml`, keeps
+   spool IDs and `[spools.machines.<machine_id>]` calibration tables intact, writes
+   atomically, and lets the user run Sync or Push in BenchBear at any time (works
+   even when one app is closed).
+2. **HTTP bridge (manual buttons in SliceBear).** SliceBear calls BenchBear on
+   `http://127.0.0.1:8090` (`POST /api/printing/slicebear/sync` and
+   `POST /api/printing/slicebear/push`, followed by reloading `filament.toml`),
+   while leaving conflict resolution in the BenchBear 3D Printing tab.
 
 ### Not done, or limited
 
@@ -140,6 +150,19 @@ full_g = 1000.0
 remaining_g = 640.0
 link = ""
 notes = ""
+
+# Optional spool-wide default calibration overrides
+nozzle_temp_c = 212.0
+flow_ratio = 0.98
+
+# Optional per-printer calibration overrides ([spools.machines.<machine_id>])
+[spools.machines.bearpole]
+nozzle_temp_c = 215.0
+bed_temp_c = 60.0
+max_volumetric_flow_mm3_s = 14.0
+pressure_advance = 0.04
+retract_mm = 0.8
+wipe_mm = 0.5
 ```
 
 ### Field rules
@@ -157,6 +180,14 @@ notes = ""
 | `remaining_g` | float | Clamped between 0 and `full_g`. |
 | `link` | string | Optional URL. |
 | `notes` | string | Optional text. |
+| `nozzle_temp_c` | float, optional | Clamped to `150.0 – 300.0` °C (spool default, or inside `[spools.machines.<machine_id>]`). |
+| `bed_temp_c` | float, optional | Clamped to `0.0 – 130.0` °C (spool default, or inside `[spools.machines.<machine_id>]`). |
+| `flow_ratio` | float, optional | Clamped to `0.5 – 1.5` (spool default, or inside `[spools.machines.<machine_id>]`). |
+| `max_volumetric_flow_mm3_s` | float, optional | Clamped to `0.1 – 60.0` mm³/s (spool default, or inside `[spools.machines.<machine_id>]`). |
+| `pressure_advance` | float, optional | Clamped to `0.0 – 2.0` (spool default, or inside `[spools.machines.<machine_id>]`). |
+| `retract_mm` | float, optional | Clamped to `0.0 – 5.0` mm (spool default, or inside `[spools.machines.<machine_id>]`). |
+| `wipe_mm` | float, optional | Clamped to `0.0 – 20.0` mm (spool default, or inside `[spools.machines.<machine_id>]`). |
+| `machines.<machine_id>` | table, optional | Per-printer `SpoolCalibration` overrides keyed by SliceBear `machine.id`. Empty scopes are omitted on write. |
 
 ### Push merge behavior
 
@@ -165,14 +196,16 @@ Push reads the current file, then writes a merged file:
 1. An existing spool whose ID is in the kept-delete list is removed.
 2. Other existing spools keep their order and IDs.
 3. If an existing spool ID matches a BenchBear `slicebear_id`, BenchBear replaces
-   its name, material, color, weights, link and notes.
+   its name, material, color, weights, link, notes, spool-wide `default_settings`,
+   and `[spools.machines.<machine_id>]` entries (removing keys or machine tables
+   cleared in BenchBear).
 4. If an existing spool has no BenchBear match, it is kept unchanged.
 5. BenchBear spools with no match are added at the end. BenchBear uses their
    `slicebear_id` when it is free, or the next free integer.
 6. `selected` is kept when its ID exists in the merged list.
 7. `next_id` is at least highest ID + 1.
-8. Unknown top-level keys and unknown keys inside each spool are copied to the new
-   file.
+8. Unknown top-level keys, unknown keys inside each spool, and unknown keys
+   inside each `[spools.machines.<machine_id>]` table are copied to the new file.
 
 This means a spool added in SliceBear after the last sync is not lost. A newer
 SliceBear field is also not lost when BenchBear Push runs. A spool you deleted in
@@ -305,6 +338,17 @@ A spool has this shape:
   "link": "",
   "notes": "",
   "slicebear_id": "3",
+  "default_settings": {
+    "nozzle_temp_c": 212.0,
+    "flow_ratio": 0.98
+  },
+  "machine_settings": {
+    "bearpole": {
+      "nozzle_temp_c": 215.0,
+      "pressure_advance": 0.04,
+      "retract_mm": 0.8
+    }
+  },
   "created_at": "2026-12-14T00:00:00Z",
   "updated_at": "2026-12-14T00:00:00Z"
 }
@@ -329,7 +373,18 @@ A spool has this shape:
   "location": "",
   "link": "",
   "notes": "",
-  "slicebear_id": "3"
+  "slicebear_id": "3",
+  "default_settings": {
+    "nozzle_temp_c": 212.0,
+    "flow_ratio": 0.98
+  },
+  "machine_settings": {
+    "bearpole": {
+      "nozzle_temp_c": 215.0,
+      "pressure_advance": 0.04,
+      "retract_mm": 0.8
+    }
+  }
 }
 ```
 
@@ -339,6 +394,9 @@ Rules:
 - With `id`, BenchBear updates that row.
 - Without `id` but with `slicebear_id`, BenchBear updates the row with that
   `slicebear_id`.
+- `default_settings` and `machine_settings` are optional (`{}` / omitted keeps empty
+  overrides, persisted as JSON in `filament_spools.calibration_json`) and
+  participate in two-way sync conflict detection.
 - This is a full replace. Send every field you want to keep. Missing fields use
   defaults and can erase values.
 - `id` is a BenchBear ID. `slicebear_id` is the integer from `filament.toml`,
@@ -497,6 +555,8 @@ Statuses: `queued`, `printing`, `done`, `failed`.
 | `spools[].remaining_g` | `remaining_g` | Both |
 | `spools[].link` | `link` | Both |
 | `spools[].notes` | `notes` | Both |
+| `spools[].{nozzle_temp_c, bed_temp_c, flow_ratio, max_volumetric_flow_mm3_s, pressure_advance, retract_mm, wipe_mm}` | `default_settings` (in `calibration_json`) | Both |
+| `spools[].machines.<machine_id>.*` | `machine_settings.<machine_id>` (in `calibration_json`) | Both |
 | not stored | `brand`, `price`, `location`, `diameter_mm` | BenchBear only |
 | not stored | `percent_left`, timestamps | BenchBear only |
 | `machine.id` | `slicebear_id` | Read only |
@@ -594,6 +654,7 @@ Build and test:
 ```bash
 cargo build --locked
 cargo test --locked printing::
+cargo test --locked per_machine_spool_calibration_syncs_and_pushes_cleanly
 cargo test --locked db::tests::spool_remaining_clamps_and_refill_stops_at_full
 cargo test --locked db::tests::done_job_deducts_filament_once
 ```

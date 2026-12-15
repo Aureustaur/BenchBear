@@ -39,6 +39,7 @@ BenchBear originated as [Kodiak](https://github.com/Aureustaur/BenchBear#mcp-ser
 | **[ImageBear](https://github.com/Aureustaur/ImageBear)** | Raster and vector image editing, text, layer styles, and animation (`editor-core`) | `Aureustaur/ImageBear` |
 | **[InkBear](https://github.com/Aureustaur/InkBear)** | Layer-based painting and illustration studio built on `editor-core` | `Aureustaur/InkBear` |
 | **[CutBear](https://github.com/Aureustaur/CutBear)** | Sign-vinyl cutting, nesting, preflight, and HP-GL / GP-GL / DMPL plotter output | `Aureustaur/CutBear` |
+| **[SliceBear](https://github.com/Aureustaur/SliceBear)** | Deterministic Rust 3D slicer with TOML profiles and two-way BenchBear filament spool sync | `Aureustaur/SliceBear` |
 
 ---
 
@@ -102,6 +103,7 @@ BenchBear/
 │   ├── config.rs                  Config file / env / CLI resolution
 │   ├── db.rs                      SQLite schema, costing, search, BOMs, 41-category taxonomy & audit
 │   ├── models.rs                  Shared data structures & API payloads
+│   ├── printing.rs                3D Printing Bench & SliceBear filament.toml sync
 │   ├── scrape.rs                  URL/HTML scraper, pinout detector, image cache, pack parser
 │   ├── update.rs                  On-demand GitHub Releases update checker
 │   ├── export.rs                  snapshot.json, Markdown tables, combined MD & RFC 4180 CSV
@@ -120,7 +122,8 @@ BenchBear/
 ├── .github/
 │   ├── scripts/release-notes.sh   Automated structured GitHub release notes generator
 │   └── workflows/release.yml      Cross-platform CI build (Windows, macOS, Arch, Deb, RPM)
-├── release-notes/                 Per-release highlight notes (v1.0.0 - v1.8.0)
+├── release-notes/                 Per-release highlight notes (v1.0.0 - v1.9.0)
+├── 3d_printing.md                 3D Printing Bench & SliceBear integration spec
 ├── wiki.sh                        Linux/macOS service manager
 ├── benchbear.bat / benchbear.ps1  Windows launchers
 ├── wiki_server.py / wiki_config.py Cross-platform service runner & workspace config
@@ -156,6 +159,7 @@ BenchBear/
 | **URL Scraper & Pack/Tax Costing** | Extracts titles, canonical URLs, supplier SKUs, specs, bullets, and pinout-flagged gallery images from Amazon, Adafruit, SparkFun, LCSC, DigiKey, and general stores; automatically opens **Paste HTML** when a store blocks scraping; splits pack counts and tax-included totals into exact unit costs. |
 | **Locations, Suppliers & Valuation** | Bins with Area/Rack/Drawer and `BIN:` barcodes, alternate supplier quotes, lead times, valuation rollups by category/bin/supplier, and supplier-grouped **Low-Stock Reorder** lists. |
 | **Project BOMs & Atomic Deduction** | Reads `` `SKU` xN `` from project Markdown or edits BOMs in the UI, computes `READY` / `SHORTAGE` status, prints BOM label batches, and deducts full builds in an all-or-nothing transaction logged to `data/audit.jsonl`. |
+| **3D Printing Bench & SliceBear Sync** | Tracks filament spools (live remaining-gram bars, use/refill logging, low-stock count), printer profiles, and print jobs linked to BOM part SKUs with automatic one-time deduction; stores spool defaults and per-printer calibration (`[spools.machines.<machine_id>]` via `calibration_json`) with table badges and a collapsible tuning editor; and runs manual two-way SliceBear sync with conflict resolution and kept-delete tombstones (see [`3d_printing.md`](3d_printing.md)). |
 | **Label Studio & Phomemo Printing** | One-click **Print Label** / **Print Barcode** quick-print dialog with live preview and Phomemo roll presets, plus a pure-Rust Code 128 + QR generator exporting 1:1 SVG, vector PDF, 203-DPI PNG, print HTML, and raw `.phomemo` ESC/POS (`GS v 0`) payloads; presets for 2"x1", 2.25"x1.25", Brother QL, Phomemo M110–M220, and custom `mm` / `in` sizes; direct USB and Bluetooth serial printing. |
 | **Barcode & Bag Scanning** | USB/Bluetooth keyboard-wedge scanners, browser webcam scanning (with server fallback for Firefox/Linux), photo upload, `benchbear scan`, and automatic quantity/MPN parsing for DigiKey/Mouser (ANSI MH10.8.2) and LCSC 2D bag codes. |
 | **Browser Inventory Exports** | Export full or filtered inventory straight from the browser (`#exportDialog`) as a single combined Markdown sheet, RFC 4180 CSV, JSON snapshot, or one-click **Copy Markdown** to clipboard. |
@@ -472,6 +476,7 @@ port_inventory = 8090
 default_currency = "USD"
 default_label_preset = "2x1"   # 2x1 | 2.25x1.25 | ql62x29 | ql62x42 | m110_40x30 | ...
 overrides_file = "~/.config/benchbear/project_overrides.json"
+slicebear_dir = "~/.config/slicebear"
 ```
 
 | Variable | Overrides |
@@ -479,6 +484,7 @@ overrides_file = "~/.config/benchbear/project_overrides.json"
 | `WIKI_CONFIG` | Config file path |
 | `WIKI_ROOT` | BenchBear root folder |
 | `WIKI_DATA_DIR` | `data_dir` |
+| `SLICEBEAR_DIR` / `SLICEBEAR_CONFIG_DIR` | SliceBear config directory (`filament.toml` and printer profiles) |
 | `BENCHBEAR_HOME` | System-installed Linux user workspace directory (`~/.local/share/benchbear/workspace`) |
 | `BENCHBEAR_UI_HTML` | Optional disk path for live-reloading `src/ui_page.html` during UI development |
 | `PROJECTS_DIRS` | `projects_dirs` (separated by `:` on Linux/macOS, `;` on Windows) |
@@ -566,6 +572,11 @@ Base URL: `http://127.0.0.1:8090` (JSON responses unless noted; permissive CORS 
 | `POST` / `GET` | `/api/barcodes/decode` & `/api/barcodes/resolve?code=...` | Decode barcode images or resolve scanned payloads |
 | `POST` | `/api/export` | Force rewrite of `snapshot.json` and Markdown tables |
 | `GET` | `/api/export/download?format=md\|csv\|json` | Download single-file Markdown sheet, RFC 4180 CSV, or JSON snapshot (`?q=&category=&location=&supplier=&low_stock=&inline=1`) |
+| `GET` | `/api/printing` | List spools (including `default_settings` & `machine_settings`), printers, jobs, summary, and SliceBear status (see [`3d_printing.md`](3d_printing.md)) |
+| `POST` / `DELETE` | `/api/printing/filament[/{id}[/use\|/refill]]` | Create, update, use/refill, or delete filament spools and per-printer calibration |
+| `POST` / `DELETE` | `/api/printing/machines[/{id}]` | Create, update, or delete 3D printer profiles |
+| `POST` / `PUT` / `DELETE` | `/api/printing/jobs[/{id}[/status]]` | Create, update, transition status (with one-time spool deduction on `done`), or delete print jobs |
+| `POST` | `/api/printing/slicebear/{sync\|resolve\|push}` | Manual two-way sync, conflict resolution, and `filament.toml` push with SliceBear |
 
 </details>
 
