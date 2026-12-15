@@ -2,6 +2,27 @@
 
 All notable changes to BenchBear are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.9.0] - 2026-12-15
+
+### Added
+
+- **3D Printing Bench Tab (`3d_printing.md`, `src/db.rs`, `src/models.rs`, `src/printing.rs`, `src/web.rs`, `src/ui_page.html`)**:
+  - Track filament spools (remaining grams, refill/use logging, color swatches, links, and low-stock indicators), printer profiles (kinematics, firmware, nozzle diameter, and build volume), and print jobs linked to part SKUs with automatic one-time filament stock deduction on completion.
+  - Added optional two-way sync and conflict resolution with SliceBear (`Sync from SliceBear`, `Push to SliceBear`, and kept-delete tombstones so records deleted in BenchBear stay deleted until modified upstream).
+- **Per-Machine Spool Calibration Storage & Editor (`src/models.rs`, `src/db.rs`, `src/printing.rs`, `src/ui_page.html`)**:
+  - Stores optional spool-wide default tuning alongside `[spools.machines.<machine_id>]` per-printer tuning (`nozzle_temp_c`, `bed_temp_c`, `flow_ratio`, `max_volumetric_flow_mm3_s`, `pressure_advance`, `retract_mm`, `wipe_mm`) in SQLite (`calibration_json` column with automatic schema migration).
+  - Preserves unknown TOML keys and merges per-printer calibration maps cleanly both ways with SliceBear `filament.toml`, shows per-printer tuning badges in the Spools table, and provides a collapsible **Per-printer filament tuning** editor inside the spool form.
+
+### Changed
+
+- **Unified v1.8.0 & SliceBear Features (`src/web.rs`, `src/ui_page.html`)**:
+  - Merged `v1.8.0` release work (browser capture routes, queue caps, Amazon parsing fixes, project media pages, and extension packaging) together with the 3D Printing Bench tab.
+
+### Fixed
+
+- **Dev-Sync Target Cache (`scripts/dev_sync.sh`)**:
+  - Redirects `dev-sync` debug builds outside `target/` via `BENCHBEAR_DEV_TARGET_DIR` (linking `target/debug/benchbear` back) and hashes filenames NUL-separated so paths with spaces no longer break rebuild detection.
+
 ## [1.8.0] - 2026-12-08
 
 ### Added

@@ -6,7 +6,7 @@
 
   **Local-first hardware projects wiki, parts inventory, BOMs, and thermal barcode labels in Rust. No account, no cloud lock-in, no nonsense.**
 
-  [![Version: v1.8.0](https://img.shields.io/badge/Version-v1.8.0-success.svg)](https://github.com/Aureustaur/BenchBear/releases)
+  [![Version: v1.9.0](https://img.shields.io/badge/Version-v1.9.0-success.svg)](https://github.com/Aureustaur/BenchBear/releases)
   [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
   [![Platform: Linux | Windows | macOS](https://img.shields.io/badge/Platform-Linux_%7C_Windows_%7C_macOS-orange.svg)](#install)
   [![Stack: Rust | SQLite | MkDocs](https://img.shields.io/badge/Stack-Rust_%7C_SQLite_%7C_MkDocs-red.svg)](#architecture)
