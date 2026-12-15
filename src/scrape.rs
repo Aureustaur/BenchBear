@@ -12,7 +12,8 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
-const MAX_HTML_BYTES: usize = 4 * 1024 * 1024;
+// Live Amazon DOMs captured from the browser regularly exceed 4 MB.
+const MAX_HTML_BYTES: usize = 12 * 1024 * 1024;
 
 pub fn validate_public_http_url(raw_url: &str) -> Result<(String, String)> {
     let trimmed = raw_url.trim();
@@ -89,7 +90,7 @@ fn populate_draft_from_html_response(
             )
         } else {
             format!(
-                "{} returned an anti-bot/CAPTCHA page (HTTP {}). Open the URL in your browser, press Ctrl+U -> Ctrl+A -> Ctrl+C to copy page source, and paste it below (or enter Part Name manually).",
+                "{} returned an anti-bot/CAPTCHA page (HTTP {}). Stores like Amazon block server-side fetches: open the product in your browser and click the \"Send to BenchBear\" bookmarklet or browser extension (Chrome or Firefox), or paste page source below (Ctrl+U -> Ctrl+A -> Ctrl+C).",
                 if draft.supplier_name.is_empty() { "The store" } else { &draft.supplier_name },
                 status_code
             )
@@ -225,15 +226,98 @@ pub async fn fetch_product_url(raw_url: &str, db: &Database) -> Result<ProductUr
     Ok(draft)
 }
 
+/// Pull the 10-character ASIN out of the many Amazon URL shapes:
+/// /dp/X, /dp/product/X, /gp/product/X, /gp/aw/d/X (mobile), /exec/obidos/ASIN/X,
+/// /o/ASIN/X, /gp/offer-listing/X, and ?asin=X / &ASIN=X query params.
+fn extract_amazon_asin_from_url(url: &str) -> Option<String> {
+    capture_first(
+        url,
+        r"(?i)/(?:dp(?:/product)?|gp/product|gp/aw/d|gp/offer-listing|exec/obidos/asin|o/asin)/([A-Z0-9]{10})(?:[/?#&]|$)",
+    )
+    .or_else(|| capture_first(url, r"(?i)[?&]asin=([A-Z0-9]{10})(?:&|#|$)"))
+    .map(|a| a.to_uppercase())
+}
+
+/// Amazon's own buy-box price. The first `a-offscreen` on the page is often a
+/// list price, a coupon, or a sponsored/related product, so look in the core
+/// price containers (and Amazon's embedded price data) first.
+fn extract_amazon_buybox_price(html: &str) -> Option<f64> {
+    if let Some(v) = capture_first(
+        html,
+        r#"(?is)id\s*=\s*["']twister-plus-price-data-price["'][^>]*value\s*=\s*["']([0-9][0-9,]*\.?[0-9]*)["']"#,
+    )
+    .or_else(|| {
+        capture_first(
+            html,
+            r#"(?is)value\s*=\s*["']([0-9][0-9,]*\.?[0-9]*)["'][^>]*id\s*=\s*["']twister-plus-price-data-price["']"#,
+        )
+    }) {
+        if let Some(p) = parse_price_str(&v).filter(|p| *p > 0.0) {
+            return Some(p);
+        }
+    }
+
+    let lower = html.to_ascii_lowercase();
+    for marker in [
+        "id=\"corepricedisplay_desktop_feature_div\"",
+        "id=\"coreprice_feature_div\"",
+        "id=\"coreprice_desktop\"",
+        "id=\"apex_desktop\"",
+        "id=\"apex_offerdisplay_desktop\"",
+        "id=\"corepricedisplay_mobile_feature_div\"",
+        "id=\"priceblock_ourprice\"",
+        "id=\"priceblock_dealprice\"",
+    ] {
+        let Some(start) = lower.find(marker) else {
+            continue;
+        };
+        let mut end = (start + 20_000).min(html.len());
+        while end > start && !html.is_char_boundary(end) {
+            end -= 1;
+        }
+        let section = &html[start..end];
+        // Skip "List Price"/"Typical" strike-through prices (a-text-price).
+        if let Ok(re) = Regex::new(
+            r#"(?is)<span[^>]*class\s*=\s*["']([^"']*)["'][^>]*>\s*<span[^>]*class\s*=\s*["'][^"']*a-offscreen[^"']*["'][^>]*>\s*([$€£]?\s*[0-9][0-9,]*\.\d{2})"#,
+        ) {
+            for cap in re.captures_iter(section) {
+                if cap[1].contains("a-text-price") {
+                    continue;
+                }
+                if let Some(p) = parse_price_str(&cap[2]).filter(|p| *p > 0.0) {
+                    return Some(p);
+                }
+            }
+        }
+        if let (Some(w), Some(f)) = (
+            capture_first(
+                section,
+                r#"(?is)class\s*=\s*["'][^"']*a-price-whole[^"']*["'][^>]*>\s*([0-9,]+)"#,
+            ),
+            capture_first(
+                section,
+                r#"(?is)class\s*=\s*["'][^"']*a-price-fraction[^"']*["'][^>]*>\s*(\d{2})"#,
+            ),
+        ) {
+            if let Some(p) = parse_price_str(&format!("{}.{}", w, f)).filter(|p| *p > 0.0) {
+                return Some(p);
+            }
+        }
+    }
+
+    capture_first(html, r#"(?is)"priceAmount"\s*:\s*([0-9]+(?:\.[0-9]+)?)"#)
+        .and_then(|v| parse_price_str(&v))
+        .filter(|p| *p > 0.0)
+}
+
 pub fn base_draft_from_url(url: &str, host: &str) -> ProductUrlDraft {
     let supplier_name = detect_supplier_name(host);
     let mut supplier_sku = String::new();
     let mut fallback_name = String::new();
 
     if supplier_name == "Amazon" {
-        if let Some(asin) = capture_first(url, r"(?i)/(?:dp|gp/product)/([A-Z0-9]{10})(?:[/?#]|$)")
-        {
-            supplier_sku = asin.to_uppercase();
+        if let Some(asin) = extract_amazon_asin_from_url(url) {
+            supplier_sku = asin;
         }
         if let Some(slug) = capture_first(url, r"(?i)amazon\.[^/]+/([^/]+)/(?:dp|gp/product)/") {
             if !slug.eq_ignore_ascii_case("dp") && !slug.eq_ignore_ascii_case("gp") {
@@ -379,6 +463,17 @@ pub fn enrich_draft_from_html(draft: &mut ProductUrlDraft, html: &str) {
         }
     }
 
+    if price.is_none() && draft.supplier_name == "Amazon" {
+        price = extract_amazon_buybox_price(html);
+    }
+    if draft.supplier_name == "Amazon" && draft.supplier_sku.is_empty() {
+        if let Some(asin) = capture_first(
+            html,
+            r#"(?is)<input[^>]*id\s*=\s*["']ASIN["'][^>]*value\s*=\s*["']([A-Z0-9]{10})["']"#,
+        ) {
+            draft.supplier_sku = asin.to_uppercase();
+        }
+    }
     if price.is_none() {
         if let Some(offscreen) = capture_first(
             html,
@@ -855,7 +950,12 @@ fn extract_meta_content(html: &str, key: &str) -> Option<String> {
 }
 
 fn detect_supplier_name(host: &str) -> String {
-    if host.contains("amazon.") || host == "a.co" {
+    if host.contains("amazon.")
+        || matches!(
+            host,
+            "a.co" | "amzn.to" | "amzn.com" | "www.amzn.com" | "amzn.eu" | "amzn.asia"
+        )
+    {
         "Amazon".to_string()
     } else if host.contains("digikey.") {
         "DigiKey".to_string()
@@ -2360,6 +2460,45 @@ mod tests {
         assert!(!blocked.fetched);
         assert!(blocked.blocked);
         assert!(!blocked.warning.is_empty());
+    }
+
+    #[test]
+    fn extracts_asin_from_many_amazon_url_shapes() {
+        for url in [
+            "https://www.amazon.com/Hosyond-Display/dp/B0BWJHK4M6/ref=sr_1_1?th=1",
+            "https://www.amazon.com/dp/product/B0BWJHK4M6",
+            "https://www.amazon.com/gp/product/B0BWJHK4M6?psc=1",
+            "https://www.amazon.com/gp/aw/d/B0BWJHK4M6",
+            "https://www.amazon.com/exec/obidos/ASIN/B0BWJHK4M6/",
+            "https://www.amazon.com/gp/offer-listing/B0BWJHK4M6",
+            "https://www.amazon.com/something?asin=B0BWJHK4M6&tag=x",
+        ] {
+            let d = base_draft_from_url(url, "www.amazon.com");
+            assert_eq!(d.supplier_sku, "B0BWJHK4M6", "url: {}", url);
+        }
+        assert_eq!(detect_supplier_name("amzn.to"), "Amazon");
+    }
+
+    #[test]
+    fn prefers_amazon_buybox_price_over_sponsored_and_list_price() {
+        let db = Database::open_in_memory().unwrap();
+        let html = r#"
+            <html><body>
+              <div class="sponsored"><span class="a-price"><span class="a-offscreen">$4.99</span></span></div>
+              <span id="productTitle">Hosyond 4.0 Inch 320x480 Capacitive Touch Screen LCD ST7796S</span>
+              <div id="corePriceDisplay_desktop_feature_div">
+                <span class="a-price a-text-price"><span class="a-offscreen">$29.99</span></span>
+                <span class="a-price priceToPay"><span class="a-offscreen">$20.99</span></span>
+              </div>
+              <input type="hidden" id="ASIN" value="B0BWJHK4M6">
+            </body></html>
+        "#;
+        let d = parse_product_html("https://www.amazon.com/dp/B0BWJHK4M6", html, &db).unwrap();
+        assert_eq!(d.unit_cost, 20.99);
+        // No URL given: ASIN recovered from the page.
+        let d2 = parse_product_html("https://www.amazon.com/s?k=display", html, &db).unwrap();
+        assert_eq!(d2.supplier_sku, "B0BWJHK4M6");
+        assert_eq!(d2.url, "https://www.amazon.com/dp/B0BWJHK4M6");
     }
 
     #[test]

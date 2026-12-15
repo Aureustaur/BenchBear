@@ -6,6 +6,7 @@ use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use base64::Engine;
 use serde::Deserialize;
+use std::collections::HashMap;
 use std::sync::Arc;
 use tower_http::cors::{Any, CorsLayer};
 
@@ -25,27 +26,136 @@ use crate::scrape;
 use crate::ui;
 use crate::update;
 
+#[derive(Debug)]
+pub struct PendingCapture {
+    created: std::time::Instant,
+    bytes: usize,
+    draft: ProductUrlDraft,
+}
+
+pub type CaptureMap = HashMap<String, PendingCapture>;
+
+#[cfg(not(test))]
+const CAPTURE_TTL: std::time::Duration = std::time::Duration::from_secs(5 * 60);
+// Shorter TTL in tests so expiry can be exercised without assuming host uptime
+// or sleeping for the production five-minute window.
+#[cfg(test)]
+const CAPTURE_TTL: std::time::Duration = std::time::Duration::from_secs(1);
+const CAPTURE_SWEEP_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30);
+const CAPTURE_MAX_REQUEST_BYTES: usize = 24 * 1024 * 1024;
+const CAPTURE_MAX_ENTRIES: usize = 8;
+const CAPTURE_MAX_TOTAL_BYTES: usize = 2 * 1024 * 1024;
+const CAPTURE_MAX_ENTRY_BYTES: usize = 512 * 1024;
+
 #[derive(Clone)]
 pub struct AppState {
     pub db: Arc<Database>,
     pub cfg: AppConfig,
     pub update_cache:
         Arc<tokio::sync::Mutex<Option<(std::time::Instant, update::UpdateCheckResult)>>>,
+    /// Product pages pushed from the user's own browser (bookmarklet / browser
+    /// extension), parsed and parked until the Add Part dialog picks them up.
+    /// Bounded by count and total size, with oldest entries evicted first.
+    pub captures: Arc<tokio::sync::Mutex<CaptureMap>>,
+}
+
+fn purge_expired_captures_at(caps: &mut CaptureMap, now: std::time::Instant) {
+    caps.retain(|_, c| now.saturating_duration_since(c.created) < CAPTURE_TTL);
+}
+
+fn purge_expired_captures(caps: &mut CaptureMap) {
+    purge_expired_captures_at(caps, std::time::Instant::now());
+}
+
+/// Park a parsed page for the Add Part dialog. Returns false when the draft is
+/// too large to queue. Expired entries are dropped first, then the oldest
+/// entries are evicted until both the count and byte caps have room.
+fn store_capture(caps: &mut CaptureMap, id: String, draft: ProductUrlDraft, bytes: usize) -> bool {
+    if bytes > CAPTURE_MAX_ENTRY_BYTES || bytes > CAPTURE_MAX_TOTAL_BYTES {
+        return false;
+    }
+    purge_expired_captures(caps);
+    let mut total: usize = caps.values().map(|c| c.bytes).sum();
+    while caps.len() >= CAPTURE_MAX_ENTRIES || total.saturating_add(bytes) > CAPTURE_MAX_TOTAL_BYTES
+    {
+        let Some(oldest) = caps
+            .iter()
+            .min_by_key(|(_, c)| c.created)
+            .map(|(id, _)| id.clone())
+        else {
+            break;
+        };
+        if let Some(old) = caps.remove(&oldest) {
+            total = total.saturating_sub(old.bytes);
+        }
+    }
+    caps.insert(
+        id,
+        PendingCapture {
+            created: std::time::Instant::now(),
+            bytes,
+            draft,
+        },
+    );
+    true
+}
+
+fn capture_size(draft: &ProductUrlDraft) -> Option<usize> {
+    serde_json::to_vec(draft).ok().map(|v| v.len())
+}
+
+fn capture_error_response(is_form: bool, status: StatusCode, msg: &str) -> Response {
+    if is_form {
+        let q: String = reqwest::Url::parse_with_params("http://x/", &[("capture_error", msg)])
+            .ok()
+            .and_then(|u| u.query().map(str::to_string))
+            .unwrap_or_default();
+        axum::response::Redirect::to(&format!("/?{}", q)).into_response()
+    } else {
+        err_resp(status, msg.to_string()).into_response()
+    }
 }
 
 pub async fn run_server(host: String, port: u16, cfg: AppConfig, db: Arc<Database>) -> Result<()> {
+    let captures = Arc::new(tokio::sync::Mutex::new(CaptureMap::new()));
+    {
+        let captures = Arc::clone(&captures);
+        tokio::spawn(async move {
+            let mut ticker = tokio::time::interval(CAPTURE_SWEEP_INTERVAL);
+            ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                ticker.tick().await;
+                let mut caps = captures.lock().await;
+                purge_expired_captures(&mut caps);
+            }
+        });
+    }
     let state = AppState {
         db,
         cfg: cfg.clone(),
         update_cache: Arc::new(tokio::sync::Mutex::new(None)),
+        captures,
     };
 
+    let app = app_router(state);
+
+    let addr = format!("{}:{}", host, port);
+    let listener = tokio::net::TcpListener::bind(&addr).await?;
+    println!(
+        ":: [BenchBear] Inventory & Barcode Hub live on http://{}",
+        addr
+    );
+    axum::serve(listener, app).await?;
+    Ok(())
+}
+
+fn app_router(state: AppState) -> Router {
     let cors = CorsLayer::new()
         .allow_origin(Any)
         .allow_methods(Any)
         .allow_headers(Any);
 
-    let app = Router::new()
+    Router::new()
         .route("/", get(index_handler))
         .route("/assets/logo.png", get(logo_handler))
         .route("/api/images/:filename", get(serve_image_handler))
@@ -60,6 +170,11 @@ pub async fn run_server(host: String, port: u16, cfg: AppConfig, db: Arc<Databas
             "/api/parts/fetch-url",
             post(fetch_url_handler).layer(DefaultBodyLimit::max(8 * 1024 * 1024)),
         )
+        .route(
+            "/api/capture",
+            post(capture_page_handler).layer(DefaultBodyLimit::max(CAPTURE_MAX_REQUEST_BYTES)),
+        )
+        .route("/api/capture/:id", get(get_capture_handler))
         .route("/api/parts/next-sku", get(next_sku_handler))
         .route("/api/parts/audit-categories", get(audit_categories_handler))
         .route("/api/parts/reclassify", post(reclassify_parts_handler))
@@ -138,16 +253,7 @@ pub async fn run_server(host: String, port: u16, cfg: AppConfig, db: Arc<Databas
         .route("/api/export", post(export_handler))
         .route("/api/export/download", get(download_export_handler))
         .layer(cors)
-        .with_state(state);
-
-    let addr = format!("{}:{}", host, port);
-    let listener = tokio::net::TcpListener::bind(&addr).await?;
-    println!(
-        ":: [BenchBear] Inventory & Barcode Hub live on http://{}",
-        addr
-    );
-    axum::serve(listener, app).await?;
-    Ok(())
+        .with_state(state)
 }
 
 type ApiResult<T> = std::result::Result<T, (StatusCode, Json<serde_json::Value>)>;
@@ -1537,6 +1643,139 @@ async fn fetch_url_handler(
     Ok(Json(draft))
 }
 
+#[derive(Deserialize)]
+struct CaptureJsonReq {
+    url: String,
+    html: String,
+}
+
+fn new_capture_id() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+    format!("{:x}{:04x}", nanos, n & 0xffff)
+}
+
+/// Receives a product page the user already has open in their own browser.
+/// - `multipart/form-data` or urlencoded form (bookmarklet): redirects to the UI.
+/// - JSON (Firefox extension): returns `{ id, open_url }`.
+async fn capture_page_handler(
+    State(st): State<AppState>,
+    headers: axum::http::HeaderMap,
+    request: axum::extract::Request,
+) -> Response {
+    let ct = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let is_form = ct.starts_with("multipart/form-data")
+        || ct.starts_with("application/x-www-form-urlencoded");
+
+    let parsed: std::result::Result<(String, String), String> = async {
+        if ct.starts_with("multipart/form-data") {
+            let mut mp = Multipart::from_request(request, &st)
+                .await
+                .map_err(|e| e.to_string())?;
+            let (mut url, mut html) = (String::new(), String::new());
+            while let Some(field) = mp.next_field().await.map_err(|e| e.to_string())? {
+                let name = field.name().unwrap_or("").to_string();
+                let text = field.text().await.map_err(|e| e.to_string())?;
+                match name.as_str() {
+                    "url" => url = text,
+                    "html" => html = text,
+                    _ => {}
+                }
+            }
+            Ok((url, html))
+        } else {
+            let body = axum::body::to_bytes(request.into_body(), CAPTURE_MAX_REQUEST_BYTES)
+                .await
+                .map_err(|e| e.to_string())?;
+            if is_form {
+                let mut url = String::new();
+                let mut html = String::new();
+                for (k, v) in reqwest::Url::parse("http://x/")
+                    .map(|mut u| {
+                        u.set_query(Some(&String::from_utf8_lossy(&body)));
+                        u.query_pairs()
+                            .map(|(k, v)| (k.into_owned(), v.into_owned()))
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default()
+                {
+                    match k.as_str() {
+                        "url" => url = v,
+                        "html" => html = v,
+                        _ => {}
+                    }
+                }
+                Ok((url, html))
+            } else {
+                let req: CaptureJsonReq =
+                    serde_json::from_slice(&body).map_err(|e| format!("Invalid JSON: {}", e))?;
+                Ok((req.url, req.html))
+            }
+        }
+    }
+    .await;
+
+    let result = parsed.and_then(|(url, html)| {
+        if html.trim().is_empty() {
+            return Err("No page HTML was received".to_string());
+        }
+        scrape::parse_product_html(&url, &html, &st.db).map_err(|e| e.to_string())
+    });
+
+    match result {
+        Ok(draft) => {
+            let Some(bytes) = capture_size(&draft) else {
+                return capture_error_response(
+                    is_form,
+                    StatusCode::BAD_REQUEST,
+                    "Captured page could not be queued.",
+                );
+            };
+            let id = new_capture_id();
+            {
+                let mut caps = st.captures.lock().await;
+                if !store_capture(&mut caps, id.clone(), draft, bytes) {
+                    return capture_error_response(
+                        is_form,
+                        StatusCode::PAYLOAD_TOO_LARGE,
+                        "Captured page is too large to queue. Send a smaller page.",
+                    );
+                }
+            }
+            let open_url = format!("/?capture={}", id);
+            if is_form {
+                axum::response::Redirect::to(&open_url).into_response()
+            } else {
+                Json(serde_json::json!({ "id": id, "open_url": open_url })).into_response()
+            }
+        }
+        Err(msg) => capture_error_response(is_form, StatusCode::BAD_REQUEST, &msg),
+    }
+}
+
+async fn get_capture_handler(
+    State(st): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+) -> ApiResult<Json<ProductUrlDraft>> {
+    let mut caps = st.captures.lock().await;
+    purge_expired_captures(&mut caps);
+    caps.remove(&id).map(|c| Json(c.draft)).ok_or_else(|| {
+        err_resp(
+            StatusCode::NOT_FOUND,
+            "Capture expired or already used. Send the page again.",
+        )
+    })
+}
+
 async fn serve_image_handler(
     State(st): State<AppState>,
     AxumPath(filename): AxumPath<String>,
@@ -1691,4 +1930,289 @@ async fn check_updates_handler(
         *guard = Some((std::time::Instant::now(), result.clone()));
     }
     Json(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::Body;
+    use axum::http::Request;
+    use std::time::{Duration, Instant};
+    use tower::ServiceExt;
+
+    fn draft() -> ProductUrlDraft {
+        ProductUrlDraft {
+            url: "https://example.com/dp/B0TEST".into(),
+            fetched: true,
+            blocked: false,
+            warning: String::new(),
+            suggested_sku: String::new(),
+            category: String::new(),
+            name: "Test part".into(),
+            spec: String::new(),
+            description: String::new(),
+            package: String::new(),
+            unit_cost: 1.0,
+            pack_qty: 1,
+            total_price: 1.0,
+            currency: "USD".into(),
+            supplier_name: "Example".into(),
+            supplier_sku: String::new(),
+            mpn: String::new(),
+            datasheet_url: String::new(),
+            images: Vec::new(),
+        }
+    }
+
+    fn entry_at(bytes: usize, created: Instant) -> PendingCapture {
+        PendingCapture {
+            created,
+            bytes,
+            draft: draft(),
+        }
+    }
+
+    #[test]
+    fn capture_queue_evicts_oldest_at_count_cap() {
+        let mut caps = CaptureMap::new();
+        let base = Instant::now();
+        for i in 0..CAPTURE_MAX_ENTRIES {
+            caps.insert(
+                format!("old-{i}"),
+                entry_at(1, base + Duration::from_millis(i as u64)),
+            );
+        }
+        assert!(store_capture(&mut caps, "new".into(), draft(), 1));
+        assert_eq!(caps.len(), CAPTURE_MAX_ENTRIES);
+        assert!(!caps.contains_key("old-0"));
+        assert!(caps.contains_key("new"));
+    }
+
+    #[test]
+    fn capture_queue_evicts_oldest_at_total_size_cap() {
+        let mut caps = CaptureMap::new();
+        let chunks = CAPTURE_MAX_TOTAL_BYTES / CAPTURE_MAX_ENTRY_BYTES;
+        let base = Instant::now();
+        for i in 0..chunks {
+            caps.insert(
+                format!("old-{i}"),
+                entry_at(
+                    CAPTURE_MAX_ENTRY_BYTES,
+                    base + Duration::from_millis(i as u64),
+                ),
+            );
+        }
+        assert!(store_capture(
+            &mut caps,
+            "new".into(),
+            draft(),
+            CAPTURE_MAX_ENTRY_BYTES
+        ));
+        assert_eq!(caps.len(), chunks);
+        assert!(!caps.contains_key("old-0"));
+        assert!(caps.contains_key("new"));
+    }
+
+    #[test]
+    fn capture_queue_drops_expired_entries() {
+        let mut caps = CaptureMap::new();
+        caps.insert("expired".into(), entry_at(1, Instant::now()));
+        purge_expired_captures_at(
+            &mut caps,
+            Instant::now() + CAPTURE_TTL + Duration::from_secs(1),
+        );
+        assert!(caps.is_empty());
+    }
+
+    #[test]
+    fn capture_queue_rejects_oversized_drafts() {
+        let mut caps = CaptureMap::new();
+        assert!(!store_capture(
+            &mut caps,
+            "huge".into(),
+            draft(),
+            CAPTURE_MAX_ENTRY_BYTES + 1
+        ));
+        assert!(caps.is_empty());
+    }
+
+    const TEST_CAPTURE_URL: &str = "https://example.com/products/benchbear-test-widget";
+    const TEST_CAPTURE_HTML: &str = r#"<!doctype html>
+<html><head>
+<title>BenchBear Test Widget</title>
+<meta property="og:title" content="BenchBear Test Widget" />
+<meta property="og:description" content="A widget used by capture endpoint tests." />
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Product","name":"BenchBear Test Widget","description":"A widget used by capture endpoint tests.","offers":{"@type":"Offer","price":"12.34","priceCurrency":"USD"}}
+</script>
+</head><body></body></html>"#;
+
+    fn test_state() -> AppState {
+        let dir = std::env::temp_dir();
+        AppState {
+            db: Arc::new(Database::open_in_memory().unwrap()),
+            cfg: AppConfig {
+                wiki_root: dir.clone(),
+                data_dir: dir.clone(),
+                db_path: dir.join("benchbear-capture-test.db"),
+                docs_dir: dir.join("docs"),
+                inventory_dir: dir.join("inventory"),
+                projects_dir: dir.join("projects"),
+                site_domain: "benchbear.localhost".into(),
+                port_web: 8000,
+                port_api: 8765,
+                port_inventory: 8090,
+                default_currency: "USD".into(),
+                default_label_preset: "2x1".into(),
+            },
+            update_cache: Arc::new(tokio::sync::Mutex::new(None)),
+            captures: Arc::new(tokio::sync::Mutex::new(CaptureMap::new())),
+        }
+    }
+
+    fn test_app() -> Router {
+        app_router(test_state())
+    }
+
+    async fn json_body(response: Response) -> serde_json::Value {
+        let bytes = axum::body::to_bytes(response.into_body(), 1024 * 1024)
+            .await
+            .expect("read response body");
+        serde_json::from_slice(&bytes).expect("response is JSON")
+    }
+
+    async fn get_capture(app: &Router, id: &str) -> (StatusCode, serde_json::Value) {
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/api/capture/{id}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let status = response.status();
+        (status, json_body(response).await)
+    }
+
+    #[tokio::test]
+    async fn capture_json_post_returns_id_and_is_consumed_once() {
+        let app = test_app();
+        let body = serde_json::json!({
+            "url": TEST_CAPTURE_URL,
+            "html": TEST_CAPTURE_HTML,
+        })
+        .to_string();
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/capture")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let posted = json_body(response).await;
+        let id = posted["id"].as_str().expect("capture id").to_string();
+        assert_eq!(posted["open_url"], format!("/?capture={id}"));
+
+        let (status, draft) = get_capture(&app, &id).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(draft["name"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("BenchBear Test Widget"));
+
+        let (status, error) = get_capture(&app, &id).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert!(error["error"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("expired or already used"));
+    }
+
+    #[tokio::test]
+    async fn capture_multipart_post_redirects_to_the_ui_and_consumes_once() {
+        let app = test_app();
+        let boundary = "benchbear-capture-test-boundary";
+        let body = format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"url\"\r\n\r\n{TEST_CAPTURE_URL}\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"html\"\r\n\r\n{TEST_CAPTURE_HTML}\r\n--{boundary}--\r\n"
+        );
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/capture")
+                    .header(
+                        header::CONTENT_TYPE,
+                        format!("multipart/form-data; boundary={boundary}"),
+                    )
+                    .body(Body::from(body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::SEE_OTHER);
+        let location = response
+            .headers()
+            .get(header::LOCATION)
+            .expect("redirect location")
+            .to_str()
+            .unwrap()
+            .to_string();
+        let id = location
+            .strip_prefix("/?capture=")
+            .expect("capture redirect URL")
+            .to_string();
+
+        let (status, draft) = get_capture(&app, &id).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(draft["name"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("BenchBear Test Widget"));
+
+        let (status, _) = get_capture(&app, &id).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn capture_unknown_id_returns_404() {
+        let app = test_app();
+        let (status, body) = get_capture(&app, "does-not-exist").await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert!(body["error"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("expired or already used"));
+    }
+
+    #[tokio::test]
+    async fn capture_expired_id_returns_404() {
+        let state = test_state();
+        let captures = Arc::clone(&state.captures);
+        let app = app_router(state);
+        captures.lock().await.insert(
+            "expired".into(),
+            PendingCapture {
+                created: Instant::now(),
+                bytes: 1,
+                draft: draft(),
+            },
+        );
+        tokio::time::sleep(CAPTURE_TTL + Duration::from_millis(50)).await;
+
+        let (status, body) = get_capture(&app, "expired").await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert!(body["error"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("expired or already used"));
+    }
 }

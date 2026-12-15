@@ -1,10 +1,10 @@
 # Maintainer: Aureus K'Tharr
 pkgname=benchbear
-pkgver=1.5.0
+pkgver=1.8.0
 pkgrel=1
 pkgdesc="Local-first hardware projects wiki, parts inventory, BOMs, and thermal barcode engine"
 arch=('x86_64')
-url="https://github.com/morganlowe/BenchBear"
+url="https://github.com/Aureustaur/BenchBear"
 license=('GPL-3.0-only')
 options=('!debug')
 depends=('python')

@@ -1,0 +1,52 @@
+{
+  "manifest_version": 2,
+  "name": "Send to BenchBear",
+  "version": "1.2.0",
+  "description": "Send the product page you are viewing to your local BenchBear inventory (Add Part).",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "send-to-benchbear@aureustaur",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "96": "icons/icon-96.png",
+    "128": "icons/icon-128.png"
+  },
+  "permissions": [
+    "activeTab",
+    "storage",
+    "contextMenus",
+    "notifications",
+    "http://127.0.0.1/*",
+    "http://localhost/*",
+    "http://*.localhost/*"
+  ],
+  "optional_permissions": ["<all_urls>"],
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "browser_action": {
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png"
+    },
+    "default_title": "Send to BenchBear"
+  },
+  "commands": {
+    "_execute_browser_action": {
+      "suggested_key": { "default": "Alt+Shift+B" },
+      "description": "Send this page to BenchBear"
+    }
+  },
+  "options_ui": {
+    "page": "options.html"
+  }
+}
