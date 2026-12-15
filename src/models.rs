@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -442,6 +444,68 @@ pub struct Snapshot {
     pub boms: Vec<SnapshotBom>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SpoolCalibration {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nozzle_temp_c: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bed_temp_c: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flow_ratio: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_volumetric_flow_mm3_s: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pressure_advance: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retract_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wipe_mm: Option<f64>,
+}
+
+impl SpoolCalibration {
+    pub fn normalize(&mut self) {
+        self.nozzle_temp_c = self
+            .nozzle_temp_c
+            .filter(|v| v.is_finite())
+            .map(|v| v.clamp(150.0, 300.0));
+        self.bed_temp_c = self
+            .bed_temp_c
+            .filter(|v| v.is_finite())
+            .map(|v| v.clamp(0.0, 130.0));
+        self.flow_ratio = self
+            .flow_ratio
+            .filter(|v| v.is_finite())
+            .map(|v| v.clamp(0.5, 1.5));
+        self.max_volumetric_flow_mm3_s = self
+            .max_volumetric_flow_mm3_s
+            .filter(|v| v.is_finite())
+            .map(|v| v.clamp(0.1, 60.0));
+        self.pressure_advance = self
+            .pressure_advance
+            .filter(|v| v.is_finite())
+            .map(|v| v.clamp(0.0, 2.0));
+        self.retract_mm = self
+            .retract_mm
+            .filter(|v| v.is_finite())
+            .map(|v| v.clamp(0.0, 5.0));
+        self.wipe_mm = self
+            .wipe_mm
+            .filter(|v| v.is_finite())
+            .map(|v| v.clamp(0.0, 20.0));
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.nozzle_temp_c.is_none()
+            && self.bed_temp_c.is_none()
+            && self.flow_ratio.is_none()
+            && self.max_volumetric_flow_mm3_s.is_none()
+            && self.pressure_advance.is_none()
+            && self.retract_mm.is_none()
+            && self.wipe_mm.is_none()
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FilamentSpool {
     pub id: i64,
@@ -459,6 +523,10 @@ pub struct FilamentSpool {
     pub link: String,
     pub notes: String,
     pub slicebear_id: String,
+    #[serde(default)]
+    pub default_settings: SpoolCalibration,
+    #[serde(default)]
+    pub machine_settings: BTreeMap<String, SpoolCalibration>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -492,6 +560,10 @@ pub struct UpsertFilamentSpool {
     pub notes: String,
     #[serde(default)]
     pub slicebear_id: String,
+    #[serde(default)]
+    pub default_settings: SpoolCalibration,
+    #[serde(default)]
+    pub machine_settings: BTreeMap<String, SpoolCalibration>,
 }
 
 fn default_spool_color() -> String {

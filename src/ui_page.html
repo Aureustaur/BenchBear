@@ -470,7 +470,7 @@ html[data-bb-theme="light"] .btn-ghost-danger:hover{background:rgba(185,28,28,0.
         <span id="slicebearStatus" class="mono" style="font-size:.78rem;color:var(--muted)"></span>
         <div style="display:flex;gap:6px;margin-left:auto">
           <button type="button" onclick="syncPrintingFromSliceBear()">Sync from SliceBear</button>
-          <button type="button" class="btn-primary" title="Merge this spool list into SliceBear. Spools that exist only in SliceBear are kept." onclick="pushPrintingToSliceBear()">Push to SliceBear</button>
+          <button type="button" class="btn-primary" title="Merge this spool list into SliceBear. Spools that exist only in SliceBear are kept. Spools you deleted in BenchBear and kept deleted are removed." onclick="pushPrintingToSliceBear()">Push to SliceBear</button>
         </div>
       </div>
     </div>
@@ -491,6 +491,20 @@ html[data-bb-theme="light"] .btn-ghost-danger:hover{background:rgba(185,28,28,0.
         <button type="button" class="btn-primary" id="spoolSubmitBtn" onclick="saveSpool()">+ Add Spool</button>
         <button type="button" class="btn-sm" id="spoolCancelBtn" style="display:none" onclick="cancelSpoolEdit()">Cancel</button>
       </div>
+      <details id="spoolCalDetails" style="margin:6px 0 10px 0">
+        <summary style="cursor:pointer;font-size:.86rem;color:var(--muted)">Per-printer filament tuning (optional)</summary>
+        <div class="toolbar" style="margin-top:6px;align-items:flex-end;flex-wrap:wrap;gap:6px">
+          <select id="spoolCalScope" onchange="switchSpoolCalScope()" style="max-width:210px"></select>
+          <input id="spoolCalNozzle" type="number" step="1" min="150" max="300" placeholder="Nozzle °C" title="Nozzle temperature (°C)" style="max-width:95px" />
+          <input id="spoolCalBed" type="number" step="1" min="0" max="130" placeholder="Bed °C" title="Bed temperature (°C)" style="max-width:85px" />
+          <input id="spoolCalFlow" type="number" step="0.01" min="0.5" max="1.5" placeholder="Flow (1.0)" title="Extrusion flow ratio (0.5..1.5)" style="max-width:95px" />
+          <input id="spoolCalMaxFlow" type="number" step="0.1" min="0.1" max="60" placeholder="Max mm³/s" title="Max volumetric flow (mm³/s)" style="max-width:95px" />
+          <input id="spoolCalPa" type="number" step="0.002" min="0" max="2" placeholder="PA / K" title="Pressure Advance / Linear Advance" style="max-width:85px" />
+          <input id="spoolCalRetract" type="number" step="0.1" min="0" max="5" placeholder="Retract mm" title="Retraction length (mm)" style="max-width:95px" />
+          <input id="spoolCalWipe" type="number" step="0.1" min="0" max="20" placeholder="Wipe mm" title="Wipe length (mm)" style="max-width:85px" />
+          <button type="button" class="btn-sm" onclick="clearSpoolCalScope()">Clear scope</button>
+        </div>
+      </details>
       <div class="table-wrap">
         <table>
           <thead><tr><th>Spool</th><th>Material</th><th>Color</th><th class="num">Left</th><th class="num">Full</th><th>Remaining</th><th class="num">Actions</th></tr></thead>
@@ -4199,6 +4213,20 @@ function renderPrinting() {
   renderMachines();
   renderJobs();
   populatePrintSelects();
+  populateSpoolCalScope();
+}
+
+function formatSpoolCalBadge(cal) {
+  if (!cal || typeof cal !== "object") return "";
+  const parts = [];
+  if (cal.nozzle_temp_c != null) parts.push(`${Math.round(cal.nozzle_temp_c)}°C`);
+  if (cal.bed_temp_c != null) parts.push(`Bed ${Math.round(cal.bed_temp_c)}°C`);
+  if (cal.flow_ratio != null) parts.push(`Flow ${Math.round(cal.flow_ratio * 100)}%`);
+  if (cal.max_volumetric_flow_mm3_s != null) parts.push(`Max ${Number(cal.max_volumetric_flow_mm3_s).toFixed(1)} mm³/s`);
+  if (cal.pressure_advance != null) parts.push(`PA ${Number(cal.pressure_advance).toFixed(3)}`);
+  if (cal.retract_mm != null) parts.push(`Ret ${Number(cal.retract_mm).toFixed(1)} mm`);
+  if (cal.wipe_mm != null) parts.push(`Wipe ${Number(cal.wipe_mm).toFixed(1)} mm`);
+  return parts.join(" · ");
 }
 
 function renderSpools() {
@@ -4211,8 +4239,17 @@ function renderSpools() {
     const percent = Math.max(0, Math.min(100, Number(spool.percent_left) || 0));
     const low = percent < 20;
     const color = /^#[0-9A-Fa-f]{6}$/.test(spool.color_hex || "") ? spool.color_hex : "#C9CDD4";
+    const calLines = [];
+    const defBadge = formatSpoolCalBadge(spool.default_settings);
+    if (defBadge) calLines.push(`Default: ${defBadge}`);
+    const machines = spool.machine_settings || {};
+    Object.keys(machines).sort().forEach(mid => {
+      const mBadge = formatSpoolCalBadge(machines[mid]);
+      if (mBadge) calLines.push(`${mid}: ${mBadge}`);
+    });
+    const calHtml = calLines.map(line => `<div style="font-size:.73rem;color:var(--ok)">${esc(line)}</div>`).join("");
     return `<tr>
-      <td><strong>${esc(spool.name)}</strong>${spool.brand ? `<div style="font-size:.76rem;color:var(--muted)">${esc(spool.brand)}</div>` : ""}</td>
+      <td><strong>${esc(spool.name)}</strong>${spool.brand ? `<div style="font-size:.76rem;color:var(--muted)">${esc(spool.brand)}</div>` : ""}${calHtml}</td>
       <td>${esc(spool.material || "-")}</td>
       <td><span style="display:inline-flex;align-items:center;gap:6px"><span style="width:12px;height:12px;border-radius:50%;border:1px solid var(--border);background:${color}"></span>${esc(spool.color_name || spool.color_hex || "-")}</span></td>
       <td class="num"${low ? ' style="color:var(--warn)"' : ""}><b>${printGrams(spool.remaining_g)}</b></td>
@@ -4316,6 +4353,93 @@ function populatePrintSelects() {
 }
 
 let spoolEditOriginal = null;
+let spoolCalDefaults = {};
+let spoolCalMachines = {};
+let spoolCalCurrentScope = "";
+
+const SPOOL_CAL_INPUTS = [
+  ["spoolCalNozzle", "nozzle_temp_c"],
+  ["spoolCalBed", "bed_temp_c"],
+  ["spoolCalFlow", "flow_ratio"],
+  ["spoolCalMaxFlow", "max_volumetric_flow_mm3_s"],
+  ["spoolCalPa", "pressure_advance"],
+  ["spoolCalRetract", "retract_mm"],
+  ["spoolCalWipe", "wipe_mm"],
+];
+
+function populateSpoolCalScope() {
+  const select = document.getElementById("spoolCalScope");
+  if (!select) return;
+  const previous = spoolCalCurrentScope;
+  const seen = new Set([""]);
+  const opts = [`<option value="">All printers (spool default)</option>`];
+  const machines = (state.printing && state.printing.machines) || [];
+  machines.forEach(m => {
+    const key = String(m.slicebear_id || m.name || "").trim();
+    if (key && !seen.has(key)) {
+      seen.add(key);
+      opts.push(`<option value="${esc(key)}">${esc(m.name)} (${esc(key)})</option>`);
+    }
+  });
+  Object.keys(spoolCalMachines).sort().forEach(key => {
+    if (key && !seen.has(key)) {
+      seen.add(key);
+      opts.push(`<option value="${esc(key)}">${esc(key)}</option>`);
+    }
+  });
+  select.innerHTML = opts.join("");
+  if (seen.has(previous)) {
+    select.value = previous;
+  } else {
+    spoolCalCurrentScope = "";
+    select.value = "";
+  }
+}
+
+function readSpoolCalInputs() {
+  const cal = {};
+  SPOOL_CAL_INPUTS.forEach(([elId, field]) => {
+    const raw = (document.getElementById(elId)?.value || "").trim();
+    if (raw !== "") {
+      const n = parseFloat(raw);
+      if (Number.isFinite(n)) cal[field] = n;
+    }
+  });
+  return cal;
+}
+
+function commitCurrentSpoolCalScope() {
+  const cal = readSpoolCalInputs();
+  if (!spoolCalCurrentScope) {
+    spoolCalDefaults = cal;
+  } else if (Object.keys(cal).length === 0) {
+    delete spoolCalMachines[spoolCalCurrentScope];
+  } else {
+    spoolCalMachines[spoolCalCurrentScope] = cal;
+  }
+}
+
+function loadSpoolCalInputsForScope(scope) {
+  const cal = (!scope ? spoolCalDefaults : spoolCalMachines[scope]) || {};
+  SPOOL_CAL_INPUTS.forEach(([elId, field]) => {
+    const el = document.getElementById(elId);
+    if (el) el.value = cal[field] != null ? String(cal[field]) : "";
+  });
+}
+
+function switchSpoolCalScope() {
+  commitCurrentSpoolCalScope();
+  spoolCalCurrentScope = document.getElementById("spoolCalScope")?.value || "";
+  loadSpoolCalInputsForScope(spoolCalCurrentScope);
+}
+
+function clearSpoolCalScope() {
+  SPOOL_CAL_INPUTS.forEach(([elId]) => {
+    const el = document.getElementById(elId);
+    if (el) el.value = "";
+  });
+  commitCurrentSpoolCalScope();
+}
 
 function resetSpoolForm() {
   ["spoolName", "spoolMaterial", "spoolColorName", "spoolColor"].forEach(id => { document.getElementById(id).value = ""; });
@@ -4325,6 +4449,11 @@ function resetSpoolForm() {
   document.getElementById("spoolSubmitBtn").textContent = "+ Add Spool";
   document.getElementById("spoolCancelBtn").style.display = "none";
   spoolEditOriginal = null;
+  spoolCalDefaults = {};
+  spoolCalMachines = {};
+  spoolCalCurrentScope = "";
+  populateSpoolCalScope();
+  loadSpoolCalInputsForScope("");
 }
 
 function cancelSpoolEdit() {
@@ -4342,6 +4471,16 @@ function editSpool(id) {
   document.getElementById("spoolColor").value = spool.color_hex || "";
   document.getElementById("spoolFullG").value = Number(spool.full_g) || 1000;
   document.getElementById("spoolRemainingG").value = Number(spool.remaining_g) || 0;
+  spoolCalDefaults = Object.assign({}, spool.default_settings || {});
+  spoolCalMachines = JSON.parse(JSON.stringify(spool.machine_settings || {}));
+  const tunedKeys = Object.keys(spoolCalMachines).sort();
+  spoolCalCurrentScope = tunedKeys.length > 0 ? tunedKeys[0] : "";
+  populateSpoolCalScope();
+  loadSpoolCalInputsForScope(spoolCalCurrentScope);
+  if (tunedKeys.length > 0 || Object.keys(spoolCalDefaults).length > 0) {
+    const det = document.getElementById("spoolCalDetails");
+    if (det) det.open = true;
+  }
   document.getElementById("spoolSubmitBtn").textContent = "Save Spool";
   document.getElementById("spoolCancelBtn").style.display = "inline-block";
   document.getElementById("spoolName").focus();
@@ -4355,6 +4494,7 @@ async function saveSpool() {
   const remaining = remainingInput && remainingInput.value !== "" ? printNum("spoolRemainingG") : full;
   const editId = printVal("spoolEditId");
   const original = spoolEditOriginal || {};
+  commitCurrentSpoolCalScope();
   const payload = {
     name,
     material: printVal("spoolMaterial"),
@@ -4368,7 +4508,9 @@ async function saveSpool() {
     location: original.location || "",
     link: original.link || "",
     notes: original.notes || "",
-    slicebear_id: original.slicebear_id || ""
+    slicebear_id: original.slicebear_id || "",
+    default_settings: spoolCalDefaults,
+    machine_settings: spoolCalMachines
   };
   if (editId) payload.id = Number(editId);
   try {
@@ -4692,7 +4834,7 @@ async function syncPrintingFromSliceBear() {
 async function pushPrintingToSliceBear() {
   try {
     const result = await api("/api/printing/slicebear/push", { method: "POST" });
-    showToast(`Merged the spool list into ${result.path}. Spools that exist only in SliceBear were kept.`);
+    showToast(`Merged the spool list into ${result.path}. Spools kept deleted in BenchBear were removed. Spools that exist only in SliceBear were kept.`);
   } catch (err) {
     showToast(err.message, true);
   }

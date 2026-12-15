@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 use crate::config::AppConfig;
 use crate::db::Database;
-use crate::models::{FilamentSpool, UpsertFilamentSpool, UpsertPrintMachine};
+use crate::models::{FilamentSpool, SpoolCalibration, UpsertFilamentSpool, UpsertPrintMachine};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct SliceBearStatus {
@@ -36,6 +36,8 @@ struct SliceBearSpool {
     remaining_g: f64,
     link: String,
     notes: String,
+    default_settings: SpoolCalibration,
+    machine_settings: BTreeMap<String, SpoolCalibration>,
 }
 
 fn home_dir() -> Option<PathBuf> {
@@ -185,6 +187,58 @@ fn normalize_hex(raw: &str) -> String {
     format!("#{}", expanded.to_ascii_uppercase())
 }
 
+fn opt_table_f64(table: &toml::Value, key: &str) -> Option<f64> {
+    table
+        .get(key)
+        .and_then(|value| {
+            value
+                .as_float()
+                .or_else(|| value.as_integer().map(|i| i as f64))
+        })
+        .filter(|v| v.is_finite())
+}
+
+fn calibration_from_value(value: &toml::Value) -> SpoolCalibration {
+    let mut cal = SpoolCalibration {
+        nozzle_temp_c: opt_table_f64(value, "nozzle_temp_c"),
+        bed_temp_c: opt_table_f64(value, "bed_temp_c"),
+        flow_ratio: opt_table_f64(value, "flow_ratio"),
+        max_volumetric_flow_mm3_s: opt_table_f64(value, "max_volumetric_flow_mm3_s"),
+        pressure_advance: opt_table_f64(value, "pressure_advance"),
+        retract_mm: opt_table_f64(value, "retract_mm"),
+        wipe_mm: opt_table_f64(value, "wipe_mm"),
+    };
+    cal.normalize();
+    cal
+}
+
+fn write_opt_cal_key(row: &mut toml::Table, key: &str, val: Option<f64>) {
+    match val {
+        Some(v) if v.is_finite() => {
+            row.insert(key.to_string(), toml::Value::Float(v));
+        }
+        _ => {
+            row.remove(key);
+        }
+    }
+}
+
+fn write_calibration_to_table(row: &mut toml::Table, cal: &SpoolCalibration) {
+    let mut cal = cal.clone();
+    cal.normalize();
+    write_opt_cal_key(row, "nozzle_temp_c", cal.nozzle_temp_c);
+    write_opt_cal_key(row, "bed_temp_c", cal.bed_temp_c);
+    write_opt_cal_key(row, "flow_ratio", cal.flow_ratio);
+    write_opt_cal_key(
+        row,
+        "max_volumetric_flow_mm3_s",
+        cal.max_volumetric_flow_mm3_s,
+    );
+    write_opt_cal_key(row, "pressure_advance", cal.pressure_advance);
+    write_opt_cal_key(row, "retract_mm", cal.retract_mm);
+    write_opt_cal_key(row, "wipe_mm", cal.wipe_mm);
+}
+
 fn spools_from_value(value: &toml::Value) -> Vec<SliceBearSpool> {
     let mut out = Vec::new();
     if let Some(items) = value.get("spools").and_then(|item| item.as_array()) {
@@ -195,6 +249,20 @@ fn spools_from_value(value: &toml::Value) -> Vec<SliceBearSpool> {
             }
             let full = table_f64(item, "full_g").max(1.0);
             let remaining = table_f64(item, "remaining_g").clamp(0.0, full);
+            let default_settings = calibration_from_value(item);
+            let mut machine_settings = BTreeMap::new();
+            if let Some(machines) = item.get("machines").and_then(|m| m.as_table()) {
+                for (raw_id, entry) in machines {
+                    let key = raw_id.trim().to_string();
+                    if key.is_empty() {
+                        continue;
+                    }
+                    let cal = calibration_from_value(entry);
+                    if !cal.is_empty() {
+                        machine_settings.insert(key, cal);
+                    }
+                }
+            }
             out.push(SliceBearSpool {
                 id: item
                     .get("id")
@@ -209,6 +277,8 @@ fn spools_from_value(value: &toml::Value) -> Vec<SliceBearSpool> {
                 remaining_g: remaining,
                 link: table_str(item, "link"),
                 notes: table_str(item, "notes"),
+                default_settings,
+                machine_settings,
             });
         }
     }
@@ -257,6 +327,33 @@ fn write_spool_fields(row: &mut toml::Table, id: u64, spool: &FilamentSpool) {
         "notes".to_string(),
         toml::Value::String(spool.notes.clone()),
     );
+    write_calibration_to_table(row, &spool.default_settings);
+    let mut machines_tbl = row
+        .get("machines")
+        .and_then(|v| v.as_table())
+        .cloned()
+        .unwrap_or_default();
+    machines_tbl.retain(|k, _| spool.machine_settings.contains_key(k));
+    for (machine_id, cal) in &spool.machine_settings {
+        let mut cal = cal.clone();
+        cal.normalize();
+        if cal.is_empty() {
+            machines_tbl.remove(machine_id);
+            continue;
+        }
+        let mut sub = machines_tbl
+            .get(machine_id)
+            .and_then(|v| v.as_table())
+            .cloned()
+            .unwrap_or_default();
+        write_calibration_to_table(&mut sub, &cal);
+        machines_tbl.insert(machine_id.clone(), toml::Value::Table(sub));
+    }
+    if machines_tbl.is_empty() {
+        row.remove("machines");
+    } else {
+        row.insert("machines".to_string(), toml::Value::Table(machines_tbl));
+    }
 }
 
 fn parse_machine_profile(path: &Path) -> Option<UpsertPrintMachine> {
@@ -350,6 +447,10 @@ struct SpoolSnapshot {
     remaining_g: f64,
     link: String,
     notes: String,
+    #[serde(default)]
+    default_settings: SpoolCalibration,
+    #[serde(default)]
+    machine_settings: BTreeMap<String, SpoolCalibration>,
 }
 
 impl SpoolSnapshot {
@@ -363,6 +464,8 @@ impl SpoolSnapshot {
             remaining_g: spool.remaining_g,
             link: spool.link.trim().to_string(),
             notes: spool.notes.trim().to_string(),
+            default_settings: spool.default_settings.clone(),
+            machine_settings: spool.machine_settings.clone(),
         }
     }
 
@@ -376,6 +479,8 @@ impl SpoolSnapshot {
             remaining_g: spool.remaining_g,
             link: spool.link.trim().to_string(),
             notes: spool.notes.trim().to_string(),
+            default_settings: spool.default_settings.clone(),
+            machine_settings: spool.machine_settings.clone(),
         }
     }
 
@@ -404,6 +509,11 @@ impl SpoolSnapshot {
         }
         if self.notes != other.notes {
             out.push("notes");
+        }
+        if self.default_settings != other.default_settings
+            || self.machine_settings != other.machine_settings
+        {
+            out.push("calibration");
         }
         out
     }
@@ -569,6 +679,8 @@ fn apply_spool(
         link: remote.link.clone(),
         notes: remote.notes.clone(),
         slicebear_id: remote.id.to_string(),
+        default_settings: remote.default_settings.clone(),
+        machine_settings: remote.machine_settings.clone(),
     })
 }
 
@@ -655,24 +767,49 @@ fn run_sync(db: &Database, cfg: &AppConfig, choices: &[SyncChoice]) -> Result<Sy
     let local_spools = db.list_filament_spools()?;
 
     if let Some(path) = find_existing_filament(cfg) {
+        let mut seen_spools = BTreeSet::new();
         for remote in read_spools(&path)? {
             let key = remote.id.to_string();
+            seen_spools.insert(key.clone());
             let remote_snap = SpoolSnapshot::from_remote(&remote);
             let local = local_spools
                 .iter()
                 .find(|spool| spool.slicebear_id == key)
                 .cloned();
             let Some(local) = local else {
-                // BenchBear deleted this spool after an earlier sync. Ask once,
-                // then keep it deleted until a local spool uses this id again.
+                // A kept delete stays quiet until the SliceBear record changes.
+                // Then Sync asks again, so the user can undo the choice.
                 if baseline.deleted_spools.contains(&key) {
-                    report.stay_deleted += 1;
+                    if baseline.spools.get(&key) == Some(&remote_snap) {
+                        report.stay_deleted += 1;
+                        continue;
+                    }
+                    match choice_for(choices, "spool", &key) {
+                        Some("local") => {
+                            baseline.spools.insert(key, remote_snap);
+                            report.stay_deleted += 1;
+                        }
+                        Some("remote") => {
+                            baseline.deleted_spools.remove(&key);
+                            apply_spool(db, &remote, None)?;
+                            baseline.spools.insert(key, remote_snap);
+                            report.spools += 1;
+                        }
+                        _ => report.conflicts.push(deleted_conflict(
+                            "spool",
+                            key,
+                            &remote.name,
+                            &remote_snap,
+                        )),
+                    }
                     continue;
                 }
+                // BenchBear deleted a spool that it synced before. Keep the
+                // SliceBear values with the tombstone, so the choice can expire.
                 if baseline.spools.contains_key(&key) {
                     match choice_for(choices, "spool", &key) {
                         Some("local") => {
-                            baseline.spools.remove(&key);
+                            baseline.spools.insert(key.clone(), remote_snap);
                             baseline.deleted_spools.insert(key);
                             report.stay_deleted += 1;
                         }
@@ -728,14 +865,28 @@ fn run_sync(db: &Database, cfg: &AppConfig, choices: &[SyncChoice]) -> Result<Sy
                 }
             }
         }
+        // A kept delete for a spool that SliceBear no longer has is dead. Drop
+        // the marker and its stored values, so the baseline does not grow.
+        let vanished: Vec<String> = baseline
+            .deleted_spools
+            .iter()
+            .filter(|key| !seen_spools.contains(*key))
+            .cloned()
+            .collect();
+        for key in vanished {
+            baseline.deleted_spools.remove(&key);
+            baseline.spools.remove(&key);
+        }
     }
 
     let local_machines = db.list_print_machines()?;
+    let mut seen_machines = BTreeSet::new();
     for path in machine_files(&profile_dir(cfg)) {
         let Some(remote) = parse_machine_profile(&path) else {
             continue;
         };
         let key = machine_sync_key(&remote.slicebear_id, &remote.config_path);
+        seen_machines.insert(key.clone());
         let remote_snap = MachineSnapshot::from_remote(&remote);
         let local = local_machines
             .iter()
@@ -747,16 +898,39 @@ fn run_sync(db: &Database, cfg: &AppConfig, choices: &[SyncChoice]) -> Result<Sy
             })
             .cloned();
         let Some(local) = local else {
-            // BenchBear deleted this printer after an earlier sync. Ask once,
-            // then keep it deleted until a local printer uses this key again.
+            // A kept delete stays quiet until the SliceBear profile changes.
+            // Then Sync asks again, so the user can undo the choice.
             if baseline.deleted_machines.contains(&key) {
-                report.stay_deleted += 1;
+                if baseline.machines.get(&key) == Some(&remote_snap) {
+                    report.stay_deleted += 1;
+                    continue;
+                }
+                match choice_for(choices, "machine", &key) {
+                    Some("local") => {
+                        baseline.machines.insert(key, remote_snap);
+                        report.stay_deleted += 1;
+                    }
+                    Some("remote") => {
+                        baseline.deleted_machines.remove(&key);
+                        apply_machine(db, &remote, None)?;
+                        baseline.machines.insert(key, remote_snap);
+                        report.machines += 1;
+                    }
+                    _ => report.conflicts.push(deleted_conflict(
+                        "machine",
+                        key,
+                        &remote.name,
+                        &remote_snap,
+                    )),
+                }
                 continue;
             }
+            // BenchBear deleted a printer that it synced before. Keep the
+            // SliceBear values with the tombstone, so the choice can expire.
             if baseline.machines.contains_key(&key) {
                 match choice_for(choices, "machine", &key) {
                     Some("local") => {
-                        baseline.machines.remove(&key);
+                        baseline.machines.insert(key.clone(), remote_snap);
                         baseline.deleted_machines.insert(key);
                         report.stay_deleted += 1;
                     }
@@ -812,6 +986,17 @@ fn run_sync(db: &Database, cfg: &AppConfig, choices: &[SyncChoice]) -> Result<Sy
             }
         }
     }
+    // Drop a kept delete for a printer that SliceBear no longer has.
+    let vanished: Vec<String> = baseline
+        .deleted_machines
+        .iter()
+        .filter(|key| !seen_machines.contains(*key))
+        .cloned()
+        .collect();
+    for key in vanished {
+        baseline.deleted_machines.remove(&key);
+        baseline.machines.remove(&key);
+    }
 
     save_baseline(db, &baseline)?;
     Ok(report)
@@ -835,7 +1020,8 @@ pub fn resolve_slicebear_conflicts(
 ///
 /// Spools that exist only in SliceBear are kept, so a push cannot lose a spool
 /// that was added in SliceBear after the last sync. A spool that both apps know
-/// is updated from BenchBear.
+/// is updated from BenchBear. A spool that the user deleted here and kept
+/// deleted is removed from SliceBear too.
 pub fn push_to_slicebear(db: &Database, cfg: &AppConfig) -> Result<String> {
     let path = filament_file(cfg);
     let existing = match fs::read_to_string(&path) {
@@ -854,6 +1040,7 @@ pub fn push_to_slicebear(db: &Database, cfg: &AppConfig) -> Result<String> {
         .cloned()
         .unwrap_or_default();
     let spools = db.list_filament_spools()?;
+    let kept_deleted = load_baseline(db)?.deleted_spools;
 
     let mut ids: Vec<u64> = Vec::new();
     let mut highest = existing_spools
@@ -879,6 +1066,9 @@ pub fn push_to_slicebear(db: &Database, cfg: &AppConfig) -> Result<String> {
             continue;
         };
         let old_id = spool_table_id(table);
+        if kept_deleted.contains(&old_id.to_string()) {
+            continue;
+        }
         let mut id = old_id;
         if id == 0 || ids.contains(&id) {
             while ids.contains(&next_free) {
@@ -1006,6 +1196,8 @@ mod tests {
             link: String::new(),
             notes: String::new(),
             slicebear_id: slicebear_id.to_string(),
+            default_settings: SpoolCalibration::default(),
+            machine_settings: BTreeMap::new(),
         }
     }
 
@@ -1050,6 +1242,155 @@ max_z_mm = 336.999
         assert_eq!(machine.bed_x_mm, 260.0);
         assert_eq!(machine.bed_y_mm, 260.0);
         assert_eq!(machine.bed_z_mm, 336.999);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn push_removes_spools_that_were_kept_deleted() {
+        let dir = temp_dir("push-delete");
+        fs::write(
+            dir.join("filament.toml"),
+            r##"selected = 10
+next_id = 11
+
+[[spools]]
+id = 10
+name = "Deleted in BenchBear"
+material = "pla"
+color_name = "Black"
+color = "#1A1A1A"
+full_g = 1000.0
+remaining_g = 250.0
+link = ""
+notes = ""
+"##,
+        )
+        .unwrap();
+
+        let db = Database::open_in_memory().unwrap();
+        let cfg = test_config(&dir);
+        assert_eq!(sync_from_slicebear(&db, &cfg).unwrap().spools, 1);
+        let spool = db.list_filament_spools().unwrap().remove(0);
+        db.delete_filament_spool(spool.id).unwrap();
+        assert_eq!(sync_from_slicebear(&db, &cfg).unwrap().conflicts.len(), 1);
+        resolve_slicebear_conflicts(
+            &db,
+            &cfg,
+            &[SyncChoice {
+                kind: "spool".to_string(),
+                key: "10".to_string(),
+                choice: "local".to_string(),
+            }],
+        )
+        .unwrap();
+
+        let path = push_to_slicebear(&db, &cfg).unwrap();
+        let value: toml::Value = fs::read_to_string(&path).unwrap().parse().unwrap();
+        let rows = value
+            .get("spools")
+            .and_then(|rows| rows.as_array())
+            .unwrap();
+        assert!(
+            rows.is_empty(),
+            "Push removes a spool that was kept deleted"
+        );
+        assert!(
+            value.get("selected").is_none(),
+            "selected cannot point at a removed spool"
+        );
+
+        let after = sync_from_slicebear(&db, &cfg).unwrap();
+        assert!(after.conflicts.is_empty());
+        assert!(db.list_filament_spools().unwrap().is_empty());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn sync_clears_a_kept_delete_when_slicebear_drops_the_record() {
+        let dir = temp_dir("delete-cleared");
+        let spool_file = dir.join("filament.toml");
+        fs::write(
+            &spool_file,
+            r##"next_id = 4
+
+[[spools]]
+id = 3
+name = "PLA Black"
+material = "pla"
+color_name = "Black"
+color = "#1A1A1A"
+full_g = 1000.0
+remaining_g = 640.0
+link = ""
+notes = ""
+"##,
+        )
+        .unwrap();
+        let profile = dir.join("testprinter.toml");
+        fs::write(
+            &profile,
+            r#"[machine]
+id = "testprinter"
+name = "Test Printer"
+kinematics = "cartesian"
+firmware = "marlin"
+
+[bounds]
+shape = "box"
+bed_x_mm = 220.0
+bed_y_mm = 220.0
+max_z_mm = 250.0
+"#,
+        )
+        .unwrap();
+
+        let db = Database::open_in_memory().unwrap();
+        let cfg = test_config(&dir);
+        assert_eq!(sync_from_slicebear(&db, &cfg).unwrap().spools, 1);
+        let spool = db.list_filament_spools().unwrap().remove(0);
+        let machine = db.list_print_machines().unwrap().remove(0);
+        let machine_key = machine_sync_key(&machine.slicebear_id, &machine.config_path);
+        db.delete_filament_spool(spool.id).unwrap();
+        db.delete_print_machine(machine.id).unwrap();
+        assert_eq!(sync_from_slicebear(&db, &cfg).unwrap().conflicts.len(), 2);
+        resolve_slicebear_conflicts(
+            &db,
+            &cfg,
+            &[
+                SyncChoice {
+                    kind: "spool".to_string(),
+                    key: "3".to_string(),
+                    choice: "local".to_string(),
+                },
+                SyncChoice {
+                    kind: "machine".to_string(),
+                    key: machine_key,
+                    choice: "local".to_string(),
+                },
+            ],
+        )
+        .unwrap();
+        let kept = load_baseline(&db).unwrap();
+        assert!(kept.deleted_spools.contains("3"));
+        assert!(!kept.deleted_machines.is_empty());
+
+        // SliceBear drops both records.
+        fs::write(&spool_file, "next_id = 1\n").unwrap();
+        fs::remove_file(&profile).unwrap();
+        let after = sync_from_slicebear(&db, &cfg).unwrap();
+        assert_eq!(after.stay_deleted, 0, "nothing is kept deleted any more");
+        let baseline = load_baseline(&db).unwrap();
+        assert!(
+            baseline.deleted_spools.is_empty(),
+            "a kept delete for a missing spool is cleared"
+        );
+        assert!(!baseline.spools.contains_key("3"));
+        assert!(
+            baseline.deleted_machines.is_empty(),
+            "a kept delete for a missing printer is cleared"
+        );
 
         let _ = fs::remove_dir_all(&dir);
     }
@@ -1322,6 +1663,28 @@ max_z_mm = 250.0
 
         let db = Database::open_in_memory().unwrap();
         let cfg = test_config(&dir);
+        let write_spool_file = |remaining_g: f64| {
+            fs::write(
+                dir.join("filament.toml"),
+                format!(
+                    "selected = 3\nnext_id = 4\n\n[[spools]]\nid = 3\nname = \"PLA Black\"\n\
+material = \"pla\"\ncolor_name = \"Black\"\ncolor = \"#1A1A1A\"\n\
+full_g = 1000.0\nremaining_g = {remaining_g}\nlink = \"\"\nnotes = \"\"\n"
+                ),
+            )
+            .unwrap();
+        };
+        let write_machine_file = |nozzle: f64| {
+            fs::write(
+                &profile,
+                format!(
+                    "[machine]\nid = \"testprinter\"\nname = \"Test Printer\"\n\
+kinematics = \"cartesian\"\nfirmware = \"marlin\"\nnozzle_diameter_mm = {nozzle}\n\n\
+[bounds]\nshape = \"box\"\nbed_x_mm = 220.0\nbed_y_mm = 220.0\nmax_z_mm = 250.0\n"
+                ),
+            )
+            .unwrap();
+        };
         let first = sync_from_slicebear(&db, &cfg).unwrap();
         assert_eq!((first.spools, first.machines), (1, 1));
 
@@ -1365,7 +1728,7 @@ max_z_mm = 250.0
                 },
                 SyncChoice {
                     kind: "machine".to_string(),
-                    key: machine_key,
+                    key: machine_key.clone(),
                     choice: "remote".to_string(),
                 },
             ],
@@ -1400,6 +1763,97 @@ max_z_mm = 250.0
             0,
             "a repeat sync has no local changes to keep"
         );
+
+        // A change in SliceBear asks again, so the kept delete can be undone.
+        write_spool_file(500.0);
+        let changed = sync_from_slicebear(&db, &cfg).unwrap();
+        assert_eq!(changed.conflicts.len(), 1, "a changed record asks again");
+        assert_eq!(changed.conflicts[0].kind, "spool");
+        assert_eq!(changed.conflicts[0].key, "3");
+        assert!(changed.conflicts[0].local.is_null());
+        assert_eq!(changed.stay_deleted, 0);
+        assert!(
+            db.list_filament_spools().unwrap().is_empty(),
+            "nothing is written before the choice"
+        );
+
+        let restored = resolve_slicebear_conflicts(
+            &db,
+            &cfg,
+            &[SyncChoice {
+                kind: "spool".to_string(),
+                key: "3".to_string(),
+                choice: "remote".to_string(),
+            }],
+        )
+        .unwrap();
+        assert!(restored.conflicts.is_empty());
+        let spools = db.list_filament_spools().unwrap();
+        assert_eq!(spools.len(), 1, "Use SliceBear adds the deleted spool back");
+        assert_eq!(spools[0].remaining_g, 500.0);
+        let quiet = sync_from_slicebear(&db, &cfg).unwrap();
+        assert!(quiet.conflicts.is_empty(), "the undo is remembered");
+        assert_eq!(quiet.stay_deleted, 0);
+
+        // Keep the delete again after another SliceBear change.
+        db.delete_filament_spool(spools[0].id).unwrap();
+        write_spool_file(450.0);
+        let changed_again = sync_from_slicebear(&db, &cfg).unwrap();
+        assert_eq!(changed_again.conflicts.len(), 1);
+        let kept_again = resolve_slicebear_conflicts(
+            &db,
+            &cfg,
+            &[SyncChoice {
+                kind: "spool".to_string(),
+                key: "3".to_string(),
+                choice: "local".to_string(),
+            }],
+        )
+        .unwrap();
+        assert_eq!(kept_again.stay_deleted, 1);
+        assert!(db.list_filament_spools().unwrap().is_empty());
+        let silent = sync_from_slicebear(&db, &cfg).unwrap();
+        assert!(
+            silent.conflicts.is_empty(),
+            "the new SliceBear values are stored with the kept delete"
+        );
+
+        // A printer delete follows the same rule.
+        let printer = db.list_print_machines().unwrap().remove(0);
+        db.delete_print_machine(printer.id).unwrap();
+        let machine_delete = sync_from_slicebear(&db, &cfg).unwrap();
+        assert_eq!(machine_delete.conflicts.len(), 1);
+        resolve_slicebear_conflicts(
+            &db,
+            &cfg,
+            &[SyncChoice {
+                kind: "machine".to_string(),
+                key: machine_key.clone(),
+                choice: "local".to_string(),
+            }],
+        )
+        .unwrap();
+        write_machine_file(0.5);
+        let machine_changed = sync_from_slicebear(&db, &cfg).unwrap();
+        assert_eq!(
+            machine_changed.conflicts.len(),
+            1,
+            "a changed printer profile asks again"
+        );
+        assert_eq!(machine_changed.conflicts[0].kind, "machine");
+        assert!(machine_changed.conflicts[0].local.is_null());
+        let machine_restored = resolve_slicebear_conflicts(
+            &db,
+            &cfg,
+            &[SyncChoice {
+                kind: "machine".to_string(),
+                key: machine_key,
+                choice: "remote".to_string(),
+            }],
+        )
+        .unwrap();
+        assert!(machine_restored.conflicts.is_empty());
+        assert_eq!(db.list_print_machines().unwrap()[0].nozzle_mm, 0.5);
 
         let _ = fs::remove_dir_all(&dir);
     }
@@ -1584,6 +2038,97 @@ max_z_mm = 250.0
             .expect("PLA Black round-trips");
         assert_eq!(black_back.remaining_g, 640.0);
         assert_eq!(black_back.slicebear_id, "3");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn per_machine_spool_calibration_syncs_and_pushes_cleanly() {
+        let dir = temp_dir("spool-machine-cal");
+        fs::write(
+            dir.join("filament.toml"),
+            r##"selected = 1
+next_id = 2
+
+[[spools]]
+id = 1
+name = "Creality PETG Gray"
+material = "petg"
+color_name = "Gray"
+color = "#8A8F98"
+full_g = 1000.0
+remaining_g = 750.0
+bed_temp_c = 80.0
+
+[spools.machines.bearpole]
+nozzle_temp_c = 242.0
+pressure_advance = 0.045
+retract_mm = 3.2
+wipe_mm = 1.5
+
+[spools.machines.3dls]
+nozzle_temp_c = 235.0
+retract_mm = 1.0
+"##,
+        )
+        .unwrap();
+
+        let cfg = test_config(&dir);
+        let db = Database::open_in_memory().unwrap();
+        let report = sync_from_slicebear(&db, &cfg).unwrap();
+        assert_eq!(report.spools, 1);
+        assert!(report.conflicts.is_empty());
+
+        let mut spool = db.list_filament_spools().unwrap().into_iter().next().unwrap();
+        assert_eq!(spool.default_settings.bed_temp_c, Some(80.0));
+        assert_eq!(
+            spool.machine_settings.get("bearpole").and_then(|c| c.retract_mm),
+            Some(3.2)
+        );
+        assert_eq!(
+            spool.machine_settings.get("3dls").and_then(|c| c.retract_mm),
+            Some(1.0)
+        );
+
+        // Update Bearpole tuning in BenchBear and push back to filament.toml.
+        spool.machine_settings.get_mut("bearpole").unwrap().nozzle_temp_c = Some(245.0);
+        db.upsert_filament_spool(&UpsertFilamentSpool {
+            id: Some(spool.id),
+            name: spool.name,
+            material: spool.material,
+            color_name: spool.color_name,
+            color_hex: spool.color_hex,
+            brand: spool.brand,
+            diameter_mm: spool.diameter_mm,
+            full_g: spool.full_g,
+            remaining_g: spool.remaining_g,
+            price: spool.price,
+            location: spool.location,
+            link: spool.link,
+            notes: spool.notes,
+            slicebear_id: spool.slicebear_id,
+            default_settings: spool.default_settings,
+            machine_settings: spool.machine_settings,
+        })
+        .unwrap();
+
+        push_to_slicebear(&db, &cfg).unwrap();
+        let reparsed = read_spools(&dir.join("filament.toml")).unwrap();
+        assert_eq!(reparsed[0].default_settings.bed_temp_c, Some(80.0));
+        assert_eq!(
+            reparsed[0]
+                .machine_settings
+                .get("bearpole")
+                .and_then(|c| c.nozzle_temp_c),
+            Some(245.0)
+        );
+        assert_eq!(
+            reparsed[0]
+                .machine_settings
+                .get("3dls")
+                .and_then(|c| c.retract_mm),
+            Some(1.0)
+        );
 
         let _ = fs::remove_dir_all(&dir);
     }

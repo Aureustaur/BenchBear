@@ -184,6 +184,7 @@ impl Database {
                 link TEXT NOT NULL DEFAULT '',
                 notes TEXT NOT NULL DEFAULT '',
                 slicebear_id TEXT NOT NULL DEFAULT '',
+                calibration_json TEXT NOT NULL DEFAULT '{}',
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
@@ -221,6 +222,7 @@ impl Database {
             "#,
         )?;
         migrate_parts_image_columns(&conn)?;
+        migrate_filament_calibration_column(&conn)?;
         Ok(())
     }
 
@@ -2143,6 +2145,78 @@ fn migrate_parts_image_columns(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+fn migrate_filament_calibration_column(conn: &Connection) -> Result<()> {
+    let mut stmt = conn.prepare("PRAGMA table_info(filament_spools)")?;
+    let cols: Vec<String> = stmt
+        .query_map([], |r| r.get::<_, String>(1))?
+        .filter_map(|r| r.ok())
+        .collect();
+    if !cols.iter().any(|c| c == "calibration_json") {
+        conn.execute(
+            "ALTER TABLE filament_spools ADD COLUMN calibration_json TEXT NOT NULL DEFAULT '{}'",
+            [],
+        )?;
+    }
+    Ok(())
+}
+
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+struct StoredSpoolCalibration {
+    defaults: SpoolCalibration,
+    machines: std::collections::BTreeMap<String, SpoolCalibration>,
+}
+
+fn serialize_spool_calibration(
+    defaults: &SpoolCalibration,
+    machines: &std::collections::BTreeMap<String, SpoolCalibration>,
+) -> String {
+    let mut norm_defaults = defaults.clone();
+    norm_defaults.normalize();
+    let mut norm_machines = std::collections::BTreeMap::new();
+    for (raw_id, cal) in machines {
+        let key = raw_id.trim().to_string();
+        if key.is_empty() {
+            continue;
+        }
+        let mut cal = cal.clone();
+        cal.normalize();
+        if !cal.is_empty() {
+            norm_machines.insert(key, cal);
+        }
+    }
+    if norm_defaults.is_empty() && norm_machines.is_empty() {
+        return "{}".to_string();
+    }
+    serde_json::to_string(&StoredSpoolCalibration {
+        defaults: norm_defaults,
+        machines: norm_machines,
+    })
+    .unwrap_or_else(|_| "{}".to_string())
+}
+
+fn parse_spool_calibration(
+    raw: &str,
+) -> (
+    SpoolCalibration,
+    std::collections::BTreeMap<String, SpoolCalibration>,
+) {
+    let mut stored: StoredSpoolCalibration = serde_json::from_str(raw).unwrap_or_default();
+    stored.defaults.normalize();
+    let mut machines = std::collections::BTreeMap::new();
+    for (raw_id, mut cal) in stored.machines {
+        let key = raw_id.trim().to_string();
+        if key.is_empty() {
+            continue;
+        }
+        cal.normalize();
+        if !cal.is_empty() {
+            machines.insert(key, cal);
+        }
+    }
+    (stored.defaults, machines)
+}
+
 fn configure_connection(conn: &Connection) -> Result<()> {
     // Cloud-sync safety: DELETE journal mode eliminates lingering -wal/-shm sidecars.
     conn.execute_batch(
@@ -2253,7 +2327,8 @@ impl Database {
         let conn = self.conn.lock().unwrap();
         let mut stmt = conn.prepare(
             "SELECT id, name, material, color_name, color_hex, brand, diameter_mm, full_g,
-                    remaining_g, price, location, link, notes, slicebear_id, created_at, updated_at
+                    remaining_g, price, location, link, notes, slicebear_id, calibration_json,
+                    created_at, updated_at
              FROM filament_spools
              ORDER BY LOWER(material) ASC, LOWER(name) ASC, id ASC",
         )?;
@@ -2269,7 +2344,8 @@ impl Database {
         let conn = self.conn.lock().unwrap();
         conn.query_row(
             "SELECT id, name, material, color_name, color_hex, brand, diameter_mm, full_g,
-                    remaining_g, price, location, link, notes, slicebear_id, created_at, updated_at
+                    remaining_g, price, location, link, notes, slicebear_id, calibration_json,
+                    created_at, updated_at
              FROM filament_spools WHERE id = ?1",
             params![id],
             map_filament_spool,
@@ -2325,13 +2401,14 @@ impl Database {
         } else {
             None
         };
+        let calibration_json = serialize_spool_calibration(&req.default_settings, &req.machine_settings);
         let id = if let Some(id) = existing {
             conn.execute(
                 "UPDATE filament_spools SET name = ?1, material = ?2, color_name = ?3,
                     color_hex = ?4, brand = ?5, diameter_mm = ?6, full_g = ?7, remaining_g = ?8,
                     price = ?9, location = ?10, link = ?11, notes = ?12, slicebear_id = ?13,
-                    updated_at = ?14
-                 WHERE id = ?15",
+                    calibration_json = ?14, updated_at = ?15
+                 WHERE id = ?16",
                 params![
                     name,
                     material,
@@ -2346,6 +2423,7 @@ impl Database {
                     req.link.trim(),
                     req.notes.trim(),
                     slicebear_id,
+                    calibration_json,
                     now,
                     id
                 ],
@@ -2355,8 +2433,8 @@ impl Database {
             conn.execute(
                 "INSERT INTO filament_spools (name, material, color_name, color_hex, brand,
                     diameter_mm, full_g, remaining_g, price, location, link, notes, slicebear_id,
-                    created_at, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?14)",
+                    calibration_json, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?15)",
                 params![
                     name,
                     material,
@@ -2371,6 +2449,7 @@ impl Database {
                     req.link.trim(),
                     req.notes.trim(),
                     slicebear_id,
+                    calibration_json,
                     now
                 ],
             )?;
@@ -2796,6 +2875,8 @@ fn map_filament_spool(r: &rusqlite::Row<'_>) -> rusqlite::Result<FilamentSpool> 
     } else {
         0.0
     };
+    let calibration_raw: String = r.get(14)?;
+    let (default_settings, machine_settings) = parse_spool_calibration(&calibration_raw);
     Ok(FilamentSpool {
         id: r.get(0)?,
         name: r.get(1)?,
@@ -2812,8 +2893,10 @@ fn map_filament_spool(r: &rusqlite::Row<'_>) -> rusqlite::Result<FilamentSpool> 
         link: r.get(11)?,
         notes: r.get(12)?,
         slicebear_id: r.get(13)?,
-        created_at: r.get(14)?,
-        updated_at: r.get(15)?,
+        default_settings,
+        machine_settings,
+        created_at: r.get(15)?,
+        updated_at: r.get(16)?,
     })
 }
 
@@ -3372,6 +3455,8 @@ mod tests {
             link: String::new(),
             notes: String::new(),
             slicebear_id: slicebear_id.to_string(),
+            default_settings: SpoolCalibration::default(),
+            machine_settings: std::collections::BTreeMap::new(),
         }
     }
 

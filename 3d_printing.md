@@ -22,9 +22,10 @@ SliceBear**.
   keeps a local record when only BenchBear changed it. When both apps changed the
   same record, it asks which value to keep. It keeps BenchBear-only fields such as
   spool brand, price and location, and printer notes.
-- **Push to SliceBear** merges BenchBear spools into `filament.toml`. It does not
-  overwrite spools that exist only in SliceBear. It keeps unknown TOML keys at the
-  top level and inside each spool.
+- **Push to SliceBear** merges BenchBear spools into `filament.toml`. It removes a
+  spool that you deleted in BenchBear and kept deleted. It keeps spools that exist
+  only in SliceBear. It keeps unknown TOML keys at the top level and inside each
+  spool.
 - Spool and printer edit forms save in place. Hidden fields are kept: spool brand,
   link, notes, price, location and SliceBear ID; printer profile path, SliceBear ID,
   filament diameter and notes.
@@ -53,11 +54,13 @@ not done here. Only the BenchBear side is done.
 
 - **A local delete is a conflict.** If BenchBear synced a spool or printer before
   and you delete it in BenchBear, Sync shows a prompt and writes nothing until you
-  choose. "Keep BenchBear" keeps it deleted and Sync will not ask again. "Use
-  SliceBear" adds it back. A spool or printer that SliceBear has and BenchBear
-  never synced is still added without a prompt.
+  choose. "Keep BenchBear" keeps it deleted. "Use SliceBear" adds it back. Sync
+  asks again when the SliceBear record changes after you kept the delete, so the
+  choice can be undone. A spool or printer that SliceBear has and BenchBear never
+  synced is still added without a prompt.
 - **Push sends spools only.** Printer edits stay in BenchBear. The next Sync can
-  replace them only when you did not edit them locally.
+  replace them only when you did not edit them locally. Push also removes a spool
+  that you kept deleted in BenchBear, so the delete reaches SliceBear.
 - **No automatic sync.** Do not expect changes to move without a user action.
 - **No lock.** BenchBear writes with a temporary file and rename, but two apps can
   still write the same file at the same time. Avoid this.
@@ -159,26 +162,29 @@ notes = ""
 
 Push reads the current file, then writes a merged file:
 
-1. Existing spools keep their order and IDs.
-2. If an existing spool ID matches a BenchBear `slicebear_id`, BenchBear replaces
+1. An existing spool whose ID is in the kept-delete list is removed.
+2. Other existing spools keep their order and IDs.
+3. If an existing spool ID matches a BenchBear `slicebear_id`, BenchBear replaces
    its name, material, color, weights, link and notes.
-3. If an existing spool has no BenchBear match, it is kept unchanged.
-4. BenchBear spools with no match are added at the end. BenchBear uses their
+4. If an existing spool has no BenchBear match, it is kept unchanged.
+5. BenchBear spools with no match are added at the end. BenchBear uses their
    `slicebear_id` when it is free, or the next free integer.
-5. `selected` is kept when its ID exists in the merged list.
-6. `next_id` is at least highest ID + 1.
-7. Unknown top-level keys and unknown keys inside each spool are copied to the new
+6. `selected` is kept when its ID exists in the merged list.
+7. `next_id` is at least highest ID + 1.
+8. Unknown top-level keys and unknown keys inside each spool are copied to the new
    file.
 
 This means a spool added in SliceBear after the last sync is not lost. A newer
-SliceBear field is also not lost when BenchBear Push runs.
+SliceBear field is also not lost when BenchBear Push runs. A spool you deleted in
+BenchBear and kept deleted is gone from both apps after Push.
 
 ### Safety rules
 
 - If `filament.toml` exists but is not valid TOML, Push fails and does not change
   the file.
 - Push writes a temporary file and renames it over the target.
-- Push does not remove a spool that exists only in SliceBear.
+- Push removes a spool whose ID is in the kept-delete list. It does not remove a
+  spool that exists only in SliceBear.
 - Push does not write BenchBear-only fields: `brand`, `price`, `location`,
   `diameter_mm`, `percent_left`, timestamps.
 - Push keeps unknown top-level TOML keys and unknown keys inside each spool. It
@@ -407,7 +413,15 @@ Printing tab.
 If BenchBear no longer has a record that it synced before, Sync returns a conflict
 with `"local": null`. The `remote` object holds the SliceBear values. `"choice":
 "local"` keeps the delete. `"choice": "remote"` adds the record back. A tombstone
-in the sync baseline stops a kept delete from being asked again.
+in the sync baseline keeps the record deleted.
+
+The baseline stores the SliceBear values that were current when the delete was
+kept. Sync asks again when those values change, so the delete can be undone.
+`"choice": "local"` keeps the delete and stores the new values. `"choice":
+"remote"` adds the record back and removes the tombstone.
+
+If SliceBear no longer has the record, Sync removes the tombstone and its stored
+values. The baseline does not keep keys for records that are gone.
 
 A kept delete counts in `stay_deleted`, not in `kept_spools` or `kept_machines`.
 Each later Sync reports the same count, so the user can see that the record stays
@@ -552,7 +566,8 @@ Printing tab.
 BenchBear Push already keeps SliceBear-only spools. BenchBear Sync keeps a local
 edit when only BenchBear changed the record. It asks when both sides changed. It
 also asks when BenchBear deleted a record that it synced before. "Keep BenchBear"
-keeps the delete. "Use SliceBear" adds the record back.
+keeps the delete. "Use SliceBear" adds the record back. It asks again if the
+SliceBear record changes later, so the user is never stuck with a kept delete.
 
 ### Test checklist for SliceBear
 
